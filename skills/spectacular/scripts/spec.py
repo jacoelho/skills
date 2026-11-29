@@ -205,9 +205,11 @@ def as_sent(entry):
     """Returns what a list line says of an entry after its ID. An entry that no longer matches it changed after the list was sent."""
     if entry.state == "Assumed":
         return f"{entry.title}: {entry.text}"
-    options = " ".join(f"({chr(97 + i)}) {text}" for i, text in enumerate(entry.options()))
+    lettered = [(f"({chr(97 + i)})", text) for i, text in enumerate(entry.options())]
+    options = " ".join(f"{letter} {text}" for letter, text in lettered)
+    default = next((f"{letter}." for letter, text in lettered if same(text, entry.fields["Default"])), entry.fields["Default"])
     parts = [entry.fields["Open"], f"Case: {entry.fields['Case']}", f"Options: {options}",
-             f"Default if unanswered: {entry.fields['Default']}", f"Reason: {entry.fields['Reason']}"]
+             f"Default if unanswered: {default}", f"Reason: {entry.fields['Reason']}"]
     return f"{entry.title}: " + " ".join(part.rstrip() for part in parts)
 
 
