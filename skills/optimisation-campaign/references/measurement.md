@@ -1,8 +1,7 @@
 # Measurement across a campaign
 
 Owns the keep floors, the screening and deciding tiers, passengers, drift, held-out
-data and the component rule. Figures quoted below are examples from one machine and benchmark
-in [sources](sources.md); measure your own.
+data, state kept between calls and the component rule.
 
 ## Noise floor
 
@@ -28,8 +27,8 @@ absolute bytes instead. A geometric mean
 over counts that can be zero is taken over count + 1.
 
 If a floor is larger than the gains the campaign expects to find, double the
-repetitions and measure again. A targeted subset is noisier than the full set: in
-one session the quick set's bands were two to four times wider.
+repetitions and measure again. A targeted subset is noisier than the full set, so
+its cutoff comes from its own A/A pairs.
 
 After a keep that moves any objective's aggregate, or any single input's median, by
 more than 25%, rerun the A/A pairs before the next hypothesis and re-fix the floors and repetitions from them;
@@ -99,8 +98,8 @@ complexity. The rule:
 - **Bookkeeping.** A carry does not reset the convergence window. The ledger names
   every carried commit and every member of a kept stack.
 
-Never add up separate sub-floor screen results. In one session three changes each
-screened as a small gain and their combined full run was slower.
+Never add up separate sub-floor screen results: small gains measured apart do not
+compose, and their combined run can be slower than the best.
 
 ## Component rule
 
@@ -134,6 +133,23 @@ movement to the change.
 
 Composition confounds attribution: when one operation calls another, a speedup of
 the callee shows up in the caller. Measure the commit before in the same batch.
+
+## State kept between calls
+
+A benchmark that repeats calls in one process rewards state that outlives a call:
+a cache of results, a table built on the first call, work moved to start-up. Output
+stays identical, so the oracle cannot see it. The charter decides which kinds are
+permitted; the hypothesis names the kind and why a real caller gets the same
+benefit.
+
+When the charter permits such state, the first-call guard times a whole process
+that runs one iteration per input, start-up and import included, from a script in
+`artefacts/`. It compares against the original's build, kept in `artefacts/`,
+alternated in the same batch, so costs do not compound across keeps. Measure its
+band at calibration as A/A pairs of the original like any other guard. Run it for every experiment that
+adds or changes such state, and at confirmation. It does not apply where the
+harness starts a process per iteration, and inputs dominated by fixed cost do not
+inform it.
 
 ## Held-out data
 

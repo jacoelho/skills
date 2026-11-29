@@ -15,11 +15,15 @@ profiler for the language is outside this skill.
 - **Count where the algorithm's work goes**, not only which lines are hot: how many
   steps of each kind, and how many change nothing. A line profile can show a
   function as hot without showing that most of its calls are wasted.
-- **Repeated sweeps over the same data.** Deterministic per-input work inside a
-  repetition loop moves out of it; data visited in the same order many times can be
-  laid out in that order once.
+- **Repeated sweeps over the same data.** Deterministic work repeated within one
+  call moves out of its inner loop; data visited in the same order many times can be
+  laid out in that order once. Work repeated across calls moves only as state the
+  charter permits, because the benchmark repeats calls that real callers may not.
 - **Algorithmic replacement in place**, on the real problem instances, when the
   analysis says the current algorithm fits the instance shape poorly.
+
+Order the ledger's backlog by predicted gain over cost, cheap high-gain ideas
+first, and reorder it after each keep.
 
 After several neutral micro-changes in a row, stop tuning the hot loop and return to
 redundant work and algorithmic replacement.

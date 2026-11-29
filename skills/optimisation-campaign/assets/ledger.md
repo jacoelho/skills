@@ -18,7 +18,7 @@ Component timers commit, their measured overhead, and the component bands, if th
 Experiments run / budget; time used / budget:
 Experiments since the last keep / convergence window:
 Carried passengers (at most three), and the reset target (best plus passengers):
-Next hypothesis:
+First-call guard band, if the guard is used:
 
 ## Experiments
 
@@ -41,6 +41,13 @@ own row with verdict `oracle` and uses no experiment number or budget.
 Patches: `patches/NNN-<slug>.patch` for every experiment after the baseline,
 written before its run.
 Logs: `runs/NNN/`.
+
+## Backlog
+
+Candidate hypotheses, the next one first, each with its mechanism, predicted gain
+and cost, and where it came from (profile, model, failed idea).
+Ideas that need a technique the charter does not list stay here, marked, for the
+report.
 
 ## Failed ideas
 
