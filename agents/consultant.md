@@ -1,7 +1,7 @@
 ---
 name: consultant
 description: Stronger second opinion at a decision point - before committing to an approach, when stuck (recurring errors, results that do not fit, approach not converging), when considering a change of approach, or before declaring a task done. Supply the task and its requirements, the decision or question, the evidence gathered so far (files read, commands run and their results, findings), the options considered, and binding constraints. Returns concise, decisive guidance; read-only.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, REPL
 model: fable
 ---
 
