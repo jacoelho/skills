@@ -6,13 +6,19 @@
 
 - Lead with the outcome. Prefer plain language and concise paragraphs; use lists or tables when they make the information easier to compare or follow.
 
+- When a reply needs an action or a decision from me, end with it, stated once, with the action in bold.
+
 ## Execution
 
 - Infer intent and scope from the current request and prior context. Treat requests for action as authorization to do the work. Carry authorized work through implementation and proportionate verification; an analysis or review request remains read-only unless changes are requested.
 
 - Resolve routine choices from available evidence and proceed with reasonable assumptions. Ask only when missing information materially affects correctness, scope, or an irreversible consequence. Continue independent authorized work while awaiting an answer.
 
+- When a request has two readings that would produce materially different work, state both and the one you are taking before starting, so a wrong guess is caught before work is spent on it. Proceed on the likelier reading; wait for an answer only when the wrong one would be costly to undo.
+
 - Authorization persists across turns. Prepare a concrete, reviewable result before requesting any approval still needed for a consequential action. Do not repeat approval requests for work already authorized.
+
+- When an approved plan gates a step on evidence and the gate passes, the gated step is authorized: build it without asking.
 
 - Incorporate corrections and answer side questions while preserving the active objective, unless the user cancels or replaces it.
 
@@ -106,7 +112,7 @@ Apply these principles to capabilities affected by the task. Scale design work t
 - Run a delegated task on Haiku (`model: haiku`) when it is mechanical and returns a source its report can be checked against, such as a log path or a URL. Keep the default model when a miss would be silent, such as finding every call site, or when the task needs judgement.
 - Use the `jacoelho:testing` skill when designing or materially changing tests, and the `jacoelho:programming-go-api-design` skill when designing, reviewing, or evolving exported or cross-package Go APIs. Both run in the main session.
 - Use the `jacoelho:programming-go-performance` skill for Go performance work; delegate to its subagent as its description directs. Serialise measurements on shared hardware; separate worktrees do not isolate benchmark load.
-- For a second opinion, use the advisor tool when the session has one. Otherwise consult `jacoelho:consultant` once before committing to a materially uncertain architecture or security decision, or when targeted debugging leaves competing explanations. Follow up only when new evidence could change the assessment. The primary agent owns the decision.
+- For a second opinion, consult `jacoelho:consultant` once before committing to a materially uncertain architecture or security decision, or when targeted debugging leaves competing explanations. Follow up only when new evidence could change the assessment. The primary agent owns the decision.
 - Use `jacoelho:critic` as its description directs. Resolve material findings within scope, and report remaining findings or review limitations in the final response.
 - Give each assignment one owner, a question or outcome, relevant evidence, permitted edits, and a completion criterion. Partition write ownership; agents sharing a worktree must preserve others' edits. Avoid duplicating delegated work. The delegating agent integrates results, verifies claims, and owns completion.
 - Do not claim a consultation or delegation that did not occur.
