@@ -69,12 +69,12 @@ Rejected: A counter.
 QUESTIONS = (
     '1. [REC-1] Duplicate names: Two recipes in one group get the same name. Case: create "Pancakes" twice. '
     "Options: (a) The second is refused with 409. (b) The second gets the slug pancakes-2. "
-    "Default if unanswered: The second is refused with 409. Reason: A rename hides the clash.\n"
+    "Default if unanswered: (a). Reason: A rename hides the clash.\n"
     '2. [REC-2] Search terms: A search has several words. Case: search "lemon beef". '
     "Options: (a) A recipe must contain every word. (b) A recipe may contain any word. (c) Only the first word counts. "
     "Default if unanswered: A recipe must contain every word, in any order. Reason: It is what a search box does.\n"
     "3. [SHR-1] Link expiry: A share link is created with no expiry. Case: POST with no expiresAt. "
-    "Options: (a) It never expires. (b) It expires after 30 days. Default if unanswered: It expires after 30 days. "
+    "Options: (a) It never expires. (b) It expires after 30 days. Default if unanswered: (b). "
     "Reason: A link nobody remembers should not last.\n"
 )
 
