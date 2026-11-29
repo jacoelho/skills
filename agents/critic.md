@@ -1,7 +1,7 @@
 ---
 name: critic
 description: Independent review of a diff or plan for concrete failure modes before calling the task done. Use when a defect would be costly or reach other code - exported or cross-package APIs, wire or storage formats, schemas and migrations, concurrency, security or auth, changes spanning several modules, irreversible or multi-step plans - or when the user asks. Skip local, mechanical, docs-only or test-only changes. Supply the requirements, the final diff or plan, verification evidence, and a line starting `Claim:` that gives the one statement about code or data outside the diff or plan that, if false, makes the change wrong, such as that no caller outside the package reads a changed field. End the line with `(run)` when a command you executed showed it and `(reasoned)` otherwise.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, REPL
 model: opus
 ---
 
