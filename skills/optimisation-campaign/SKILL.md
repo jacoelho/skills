@@ -71,7 +71,9 @@ Before the first candidate, in order:
 2. **Profile.** Profile the original on the tuning inputs with the session's
    method for the language, and record the hot functions in the ledger's Model.
    Measure each input's fixed cost (process start, I/O) against a near-empty run;
-   record inputs where fixed cost dominates as unable to move.
+   record inputs where fixed cost dominates as unable to move. Run the charter's
+   repository checks on the original and record any that already fail; those are
+   excluded from the keep condition and reported to the owner.
 3. **Oracle commit.** Build the [oracle](references/oracles.md): tests in
    `candidate/`, plus an end-to-end comparison script in `artefacts/` when the
    grade is defined on program output. Run each differential property with the
@@ -87,7 +89,8 @@ Before the first candidate, in order:
    [measurement](references/measurement.md#component-rule)).
 6. **Noise.** Advance `best/` to the baseline. Measure A/A noise at the deciding
    tier, at the screening tier if the screen is used, per component with the
-   timers switched on, and the timers' overhead.
+   timers switched on, the timers' overhead, and the first-call guard if the
+   charter uses it.
 7. **Floor.** Fix each objective's keep floor, and the screen cutoff if the screen
    is used, from those measurements and record them in the ledger.
    [Measurement](references/measurement.md) owns how.
@@ -100,21 +103,25 @@ experiments, never for the candidate it is about to judge.
 
 Each experiment, in order:
 
-1. **Model.** Read the ledger: current best, recent verdicts, the failed-idea
-   list, and where the time goes now. Re-profile after a keep that changed which
+1. **Model.** Read the ledger: current best, recent verdicts, the backlog, the
+   failed-idea list, and where the time goes now. Re-profile after a keep that changed which
    functions dominate.
 2. **Hypothesise.** State the change, the mechanism, the predicted effect with
    magnitude for each objective, and the workload that should lose. If no benchmark input has that
    workload, record it in the ledger as an unmeasured risk. A change that sizes
    work or memory from a value the input declares names the adversarial input
    (a declared size larger than the data, at the largest permitted limits) and
-   adds it to the oracle before the run. Check the failed-idea list; repeat a failed idea only
+   adds it to the oracle before the run. A change that keeps state between calls
+   names the kind the charter permits, what it holds, and why a real caller gets
+   the same benefit; an idea that needs a technique the charter does not list is
+   not run, and stays in the backlog for the report. Check the failed-idea list; repeat a failed idea only
    with a mechanism or evidence it lacked. Choosing what to try is covered in
    [next hypothesis](references/next-hypothesis.md).
 3. **Implement and commit** the smallest change the hypothesis needs, inside the
-   edit scope. The commit message states the hypothesis. Save the patch and write
+   edit scope and with permitted techniques only. The commit message states the hypothesis. Save the patch and write
    the prediction to the ledger before running.
-4. **Check the oracle.** A failure is verdict `incorrect`: reset without timing it.
+4. **Check the oracle** and the repository checks. A failure of either is verdict
+   `incorrect`: reset without timing it.
    If the change rewrites a function the oracle does not yet cover, run oracle
    strength on that function first. A change that adds a code path or replaces a
    function body is a rewrite; one that changes constants or call order within the
@@ -154,7 +161,8 @@ a separate change. The oracle proves "same as the baseline", not "correct".
     support it;
   - `no gain`: nothing improves beyond its floor.
 
-  Trade-offs and guard failures go to the owner in the report; the owner may
+  Trade-offs, guard failures and ideas that need an unlisted technique go to the
+  owner in the report; the owner may
   accept one by amending the charter.
 - **incorrect**: the oracle failed. Reset as for discard.
 - **crash**: the build or run failed, or a run exceeded the timeout. Fix a trivial
@@ -163,7 +171,8 @@ a separate change. The oracle proves "same as the baseline", not "correct".
 
 Keep conditions:
 
-- the oracle passes at the charter's grade;
+- the oracle passes at the charter's grade, and the charter's repository checks
+  pass;
 - against `best/` in the deciding run, at least one objective improves beyond its
   floor and no objective worsens beyond its floor, or the component rule in
   [measurement](references/measurement.md#component-rule) applies. The one
@@ -171,7 +180,9 @@ Keep conditions:
   is a keep without an improvement;
 - no single input worsens on any objective beyond that input's own A/A band,
   unless the charter waives it for that input;
-- every guard stays within its charter bound;
+- the change uses only techniques the charter permits;
+- every guard stays within its charter bound, the first-call guard included when
+  the change adds or alters state kept between calls;
 - the complexity added is proportionate to the gain.
 
 An objective counts as improved or worsened only where the evidence supports it.
@@ -186,7 +197,8 @@ stack.
 
 Stop at the first of: the budget is spent; the convergence window in the charter
 passes with no kept change; the oracle or benchmark becomes unreliable; the next
-idea needs authority the charter does not grant. Do not stop to ask whether to
+idea needs authority the charter does not grant. An idea that needs a technique
+the charter does not list is not a stop: it stays in the backlog. Do not stop to ask whether to
 continue while budget remains. Ask only when a stop condition other than budget or
 convergence fires.
 
@@ -197,11 +209,23 @@ grade first so it survives as its own deliverable.
 
 ## 6. Confirm
 
-On the final best: run the original and the best back to back in one batch on the
-full benchmark, both built without component timers; run the held-out inputs and
-seeds once, as one deciding-tier batch of original against best under the protocol
-fixed at calibration; and run the full oracle audit. Carried passengers not yet kept are not
-part of the best. Report the held-out result even when it is worse than the tuning
+On the final best, in order:
+
+1. Reset `candidate/` to the best, dropping carried passengers not yet kept.
+2. Read the diff from the original to the best for state kept between calls, added
+   threads and the other techniques the charter lists. Revert, under the revert
+   rule in [Loop](#4-loop), any change whose technique the charter does not permit
+   or whose state a real caller would not reuse.
+3. Run the full oracle audit and the repository checks, reverting under the same
+   rule on a failure.
+4. Run the original and the best back to back in one batch on the full benchmark,
+   both built without component timers, and the first-call guard if the charter
+   uses it.
+5. Last, because it runs once and nothing may change the best after it: run the
+   held-out inputs and seeds as one deciding-tier batch of original against best,
+   under the protocol fixed at calibration.
+
+Report the held-out result even when it is worse than the tuning
 result; when the charter has no held-out set, report that and its stated reason.
 
 ## 7. Report
@@ -210,8 +234,6 @@ Lead with the confirmed effect on each objective, original against best, measure
 back to back, and the held-out result. Then the kept changes in order, each with its patch, measured
 effect and oracle grade; the oracle's mutation score and the functions it leaves
 uncovered; the discarded ideas worth not repeating; what limited the measurement;
-the recorded trade-offs and guard failures; and the next hypotheses the ledger holds. Give the branch, both worktrees and the
+the recorded trade-offs and guard failures; the ideas the charter's techniques ruled out; and the backlog the ledger holds. Give the branch, both worktrees and the
 `artefacts/` path, with the commands that remove the worktrees
 (`git worktree remove <path>`). Do not remove them, merge or push.
-
-[Sources](references/sources.md) lists where these rules come from.
