@@ -37,8 +37,9 @@ this file resolve everything it leaves unset.
 - **Ground models.** White cards on an off-white ground (10 screens), grey panels on white (6), or a framed sheet (7).
 - **The sidebar is never dark or saturated** (0 of 17). It matches the page, sits 1-3 levels off it, or is white on a grey
   page.
-- **Lines in three steps.** Card edges about #eaeaea, row rules one step lighter (#efefef-#f4f4f4), control borders one
-  step darker (about #d1d5db). #cbcecd on cards reads heavy; #f5f5f5 disappears.
+- **Lines in three steps, plus fields.** Card edges about #eaeaea, row rules one step lighter (#efefef-#f4f4f4), button borders one step
+  darker (about #d1d5db). Input, select and checkbox borders sit at the [contrast floor](#contrast-floors) (about #87898d;
+  the study's #d1d5db reads 1.5:1). #cbcecd on cards reads heavy; #f5f5f5 disappears.
 - **Text in three tiers.** Primary about #111, secondary about #606060, tertiary no lighter than the contrast floor below.
 - **Accent placement.** On data only with greyscale chrome (4 screens), on actions only (2), or no accent at all (2). The
   primary button is usually near-black. Every screen with more than one accent family is flagged.
@@ -51,7 +52,8 @@ this file resolve everything it leaves unset.
 - **Surfaces,** three ways: a lighter step with no border (#111 on #000), the ground's own fill with a 1px line (#2e2e2e on
   #111), or darker than the ground with a soft shadow (once).
 - **Lines.** Structural lines sit 22-31 levels above the ground. Interactive outlines are brighter, #373737-#4c4c4c, so an
-  outlined button reads as clickable without a fill.
+  outlined button reads as clickable without a fill. Field borders need about #6c6c6c on fills up to #222222 (#737373 up
+  to #2a2a2a) to reach the [contrast floor](#contrast-floors).
 - **Text.** Two greys at most, far enough apart to read as two: about #b4b4b4 and #949494. #aaaaaa, #969696 and #bbbbbb on
   one screen read as one grey used three ways.
 - **Accent** on data only or on one selected state. Active nav by brightness. Emphasis without colour: an inverted white
@@ -68,6 +70,11 @@ this file resolve everything it leaves unset.
 - Every tier carrying words reaches 4.5:1 on the surface it sits on, placeholders included. #6b6b6b is about the lightest
   grey that holds on white and on #f9fafb.
 - Data marks reach 3:1 on their surface.
+- Field boundaries reach 3:1 (WCAG 1.4.11) on `ground`, `surface`, `raised`, `active` and `accent-soft`, set or
+  derived: the `field` token, used for the border of an input, select and checkbox, and the off track of a toggle.
+  On any other fill, such as `accent-track`, another progress track, a tint the screen mixes itself or a pill, measure
+  the placed field against that fill. A button is identified by its label, so its border (`control`) and its fill have
+  no floor.
 - Disabled controls stay legible and say why they are disabled.
 
 ## Surfaces, radius, icons, spacing
@@ -85,7 +92,7 @@ this file resolve everything it leaves unset.
 
 ## Default tokens
 
-These start from the study's medians, with greys moved to pass 4.5:1; the neutral pill and the dark warning pair are judgement. Token names are used unchanged in [styles.md](styles.md).
+These start from the study's medians, with greys moved to pass 4.5:1 and `field` to 3:1; the neutral pill and the dark warning pair are judgement. Token names are used unchanged in [styles.md](styles.md).
 `pad` is card padding. `gutter` is the canvas side padding. A style with `radius-card` of 16px or more uses
 `radius-chip: 999px`.
 
@@ -93,7 +100,7 @@ Light:
 
 ```
 ground: #f9fafb  surface: #ffffff  raised: #f9f9f9  active: #eeeeee
-border: #e8e8e8  rule: #f2f2f2  control: #d1d5db
+border: #e8e8e8  rule: #f2f2f2  control: #d1d5db  field: #87898d
 text: #111111  muted: #5f6368  faint: #6b6b6b
 primary: #1d1f20
 positive: #237a4f  negative: #c4242a  warning: #92400e
@@ -108,7 +115,7 @@ Dark:
 
 ```
 ground: #000000  surface: #111111  raised: #222222  active: #222222
-border: #1a1a1a  rule: #161616  control: #444444
+border: #1a1a1a  rule: #161616  control: #444444  field: #6c6c6c
 text: #ffffff  muted: #b4b4b4  faint: #949494
 primary: #ffffff
 positive: #3fc07a  negative: #e9676b  warning: #e5a93b
@@ -132,7 +139,8 @@ fs-title: 24px  fs-section: 16px  fs-kpi: 24px  fs-answer: 32px  fs-body: 14px  
 - `primary` is the filled button: near-black with a white label, or white with a black label on dark.
 - `fs-kpi` is a KPI value when no single figure leads. When one figure answers the screen it takes `fs-answer`, in every
   style, and its sibling figures drop to 18-24px.
-- `accent-soft`, where a style does not set it, is `accent` at 12% over `surface`.
+- `accent-soft`, where a style does not set it, is the solid colour that `accent` at 12% over `surface` produces, not a
+  translucent layer.
 - `chart-2` and `chart-3` are context slots beside the one main series, and some are neutral on purpose. When several
   series each need their own identity, keep `chart-1` first, take the rest from the categorical order in `dataviz`, and
   run its validator.

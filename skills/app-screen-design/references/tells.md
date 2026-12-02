@@ -9,7 +9,7 @@ An app screen is read every day, and part of what page advice warns against is t
 
 | Allowed | Limit |
 | --- | --- |
-| **1px borders** on cards, panels, tables, controls | About 1.1-1.3:1 against the ground on light; #1a1a1a on #000, #2e2e2e on #111. Controls one step stronger. A border or a shadow, never both |
+| **1px borders** on cards, panels, tables, controls | About 1.1-1.3:1 against the ground on light; #1a1a1a on #000, #2e2e2e on #111. Buttons one step stronger (`control`); inputs, selects and checkboxes take `field`, at 3:1. A border or a shadow, never both |
 | **Row rules** | 1px, 3-7% darker than the surface. No zebra, no header band |
 | **Dashed lines** | Empty slots, reference lines, forecasts and pending outlines only |
 | **Small labels** above values | 12-14px, sentence case, grey at 4.5:1. Meta and axis text 11-12px. At most one tracked uppercase label on a screen, such as a switcher's context label |
@@ -140,6 +140,7 @@ text is decoration; delete it. A pulsing loading skeleton is not a status mark.
 | Neon on dark, glowing borders, glass | True neutral darks, lightness steps, colour on the data |
 | The kit's own face: Geist or Inter on #f8f8f8 with white 12px cards and no hue on the data, or lime on black | One face from the brief and one element only this product has |
 | A coloured icon per category in a list | One grey icon set; colour, if any, on the numbers |
+| Row actions, details or a delete icon that appear only on hover | Actions visible at rest; anything on hover also reachable by focus and touch ([actions](components.md#actions)) |
 | An illustration and "No data yet" in an empty chart | The zero line drawn, and one sentence in the frame |
 
 A screen with every tell removed and nothing in their place is a tidy template. What fills the space is the product: its own

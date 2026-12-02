@@ -84,7 +84,8 @@ This is the "menu opening" motion the skill allows; nothing else enters.
   load. Announce the visible text, not the button names.
 - **A visible Close button** that Tab reaches without the toast stealing focus. When a focused toast closes, move focus to
   the next toast or back to where it was.
-- **Nothing only a toast offers:** its information and actions also exist elsewhere on the screen.
+- **Nothing only a toast offers:** its information and actions also exist elsewhere on the screen; for Undo, the control toggled
+  back or Restore where the item went ([actions](components.md#actions)).
 - **Never inside or behind a modal.** Hold the toast until the dialog closes.
 
 ## Forms
@@ -125,6 +126,15 @@ This is the "menu opening" motion the skill allows; nothing else enters.
 - **Custom scrollbar colours** need `scrollbar-width` on macOS, and never animate `scrollbar-color`.
 - **Accent colour on native controls:** a browser may keep a white or black check mark and adjust the colour behind it;
   test contrast in each target browser.
+- **Forced colours** (*judgement*), such as Windows high contrast, replace every colour, remove shadows and gradients, and
+  repaint backgrounds. Inside `@media (forced-colors: active)` give cards, popovers and dialogs a 1px `CanvasText` border.
+  A track that carries a knob or a fill (toggle, progress) takes a `Canvas` fill with a 1px `CanvasText` border; the knob or
+  fill, and any other mark drawn as a background, such as a bar or a dot, takes `CanvasText` unless its colour tells one
+  series, category or step from another. An on toggle's track takes `Highlight` and its knob `HighlightText`. The
+  selected row gets an outline. Use `forced-color-adjust: none` only on those marks and their legend swatches, each with
+  a 1px `CanvasText` border. Draw focus with `outline`, never `box-shadow`.
+- **`prefers-contrast: more`** (*judgement*) raises `muted` and `faint` text to 7:1 on its surface (WCAG 1.4.6), card `border` to
+  `control` where cards have a border, and button `control` to `field`.
 
 ## Heavy screens
 

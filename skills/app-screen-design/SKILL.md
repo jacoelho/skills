@@ -108,7 +108,8 @@ choose:
   next person's as the team's size allows, or a neutral tint where the style allows no other hue; these tints are identity, not data, and stay out of chart legends. Pictures appear only
   when they are the product's own data, such as avatars, thumbnails and cover art. There is no decorative imagery.
 
-Two products on one style must not share a face.
+Two products on one style must not share a face: if the face, mark, signature element and labels would survive a
+swap to a similar product, they belong to the kit, not to this product.
 
 ### 5. Build
 
@@ -143,10 +144,12 @@ Build and view every state ([components.md](references/components.md)):
 - **Each row and control:** hover, selected, focus, disabled.
 - **Each overlay and form field:** opening, closing, invalid after interaction, and reduced motion
   ([platform.md](references/platform.md)).
+- **Each action that changes data:** its undo, or its confirmation when it cannot be undone ([components.md](references/components.md#actions)).
 
 ### 8. Check
 
-Screenshot at 1440×900, 768 and 390px wide, and judge the pictures: a problem visible there is real, whatever the code says.
+Screenshot at 1440×900, 768 and 390px wide, plus 720×450 (1440×900 at 200%) and 320×450 (the reflow width) for
+[zoom](references/layout.md#zoom), and judge the pictures: a problem visible there is real, whatever the code says.
 With no browser available, say in the report that this visual check did not run.
 
 Measure before judging geometry (*judgement*). A screenshot cannot show a 2px drift. Run the geometry script on the
@@ -155,8 +158,10 @@ so the stack does not matter.
 
 - **Headless:** `node "${CLAUDE_SKILL_DIR}/scripts/audit.mjs" <url> --style <slug>` measures at 1440, 768 and 390 and
   writes a JSON report and an annotated full-page capture per width to `.geometry/`; keep that folder out of version
-  control. If Playwright is missing, install it into a scratch folder (`npm i --prefix <dir> playwright`) and set
-  `PW_DIR=<dir>`. `--wait-for <selector>` waits for content that loads after the page, `--prep <file.mjs>` opens an
+  control. For [zoom](references/layout.md#zoom), run again with `--widths 320,720 --height 450` to measure both layouts.
+  Its capture is full-page, and the audit grows the viewport to fit a scrolling region, so it cannot show what a
+  450px-tall viewport leaves: judge sticky bars on the 720×450 screenshot. If Playwright is missing, install it into a scratch
+  folder (`npm i --prefix <dir> playwright`) and set `PW_DIR=<dir>`. `--wait-for <selector>` waits for content that loads after the page, `--prep <file.mjs>` opens an
   overlay before measuring (run once per overlay), `--tokens <file>` adds an existing design system's values over the
   style as `name: 12px` lines or JSON, `--root` names the canvas when the page has no `main`, `--containers` names elements to measure as containers, and
   `--exclude` leaves out regions laid out by data, such as a timeline, calendar or map. `--help` lists the rest.
