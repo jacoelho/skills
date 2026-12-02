@@ -58,7 +58,7 @@ Light, sparse. Shell: `open-plane`; alternatives: `icon-rail`, `no-sidebar`. Evi
 
 ```
 ground: #f8f8f8  surface: #ffffff  raised: #eeeeee
-border: #e6e6e6  rule: #f0f0f0  control: #d4d4d4
+border: #e6e6e6  rule: #f0f0f0  control: #d4d4d4  field: #818181
 text: #0a0a0a  muted: #6b6b6b
 accent: #141414
 positive: #2d7a31  negative: #c4242a  warning: #92400e
@@ -100,7 +100,7 @@ Light, medium. Shell: `framed-sheet`. Evidence: 6 screens: a developer platform 
 
 ```
 ground: #f9fbfc  surface: #ffffff  raised: #f4f6f8  active: #ebedee
-border: #e8eaec  rule: #f0f1f2  control: #cdced1
+border: #e8eaec  rule: #f0f1f2  control: #cdced1  field: #868789
 text: #131416  muted: #5d5f60
 accent: #1b6c80
 positive: #1d784d  negative: #c4242a  warning: #92400e
@@ -142,7 +142,7 @@ Light, sparse. Shell: `open-plane`; alternatives: `ruled-t-frame`. Evidence: 3 s
 
 ```
 ground: #f9fafb  surface: #ffffff  raised: #f3f4f6
-border: #e5e7eb  rule: #f2f2f2  control: #d1d5db
+border: #e5e7eb  rule: #f2f2f2  control: #d1d5db  field: #87898d
 text: #111827  muted: #5f6672
 accent: #b8336a  accent-soft: #fdf2f7  accent-track: #f8dbe8  accent-ink: #6b1d3e
 positive: #23784e  negative: #c4242a  warning: #92400e
@@ -184,7 +184,7 @@ Light, sparse. Shell: `open-plane`; alternatives: `framed-sheet`. Evidence: 2 sc
 
 ```
 ground: #ffffff  surface: #f9f9f9  raised: #ffffff
-border: #eaeaea  rule: #f3f3f3  control: #d9d9d6
+border: #eaeaea  rule: #f3f3f3  control: #d9d9d6  field: #838381
 text: #1f201d  muted: #636361
 accent: #1b6e66
 positive: #2d7a31  negative: #b42318  warning: #92400e
@@ -226,7 +226,7 @@ Light, medium. Shell: `open-plane`; alternatives: `icon-rail`. Evidence: 2 scree
 
 ```
 ground: #f3f5f7  surface: #ffffff  raised: #f2f8fd
-border: #e6e6e6  rule: #f4f4f4  control: #d6d9dd
+border: #e6e6e6  rule: #f4f4f4  control: #d6d9dd  field: #87898b
 text: #1b1d1f  muted: #5c6064
 accent: #1d5fd6  accent-soft: #dcf1ff  accent-ink: #0a3a80
 positive: #2f7a45  negative: #c41c29  warning: #92400e
@@ -270,7 +270,7 @@ Dark, medium. Shell: `ruled-t-frame`; alternatives: `no-sidebar`. Evidence: 5 sc
 
 ```
 ground: #000000  surface: #111111  raised: #2a2a2a
-border: #1a1a1a  rule: #161616  control: #444444
+border: #1a1a1a  rule: #161616  control: #444444  field: #737373
 text: #ffffff  muted: #b4b4b4  faint: #949494
 accent: #c6f24e
 positive: #c6f24e  negative: #e9676b  warning: #e5a93b
@@ -312,7 +312,7 @@ Dark, dense. Shell: `icon-rail`. Evidence: 1 screen: a stock research view. Keep
 
 ```
 ground: #171719  surface: #131217  raised: #212023
-border: #222224  rule: #1b1a1f  control: #3a3a3e
+border: #222224  rule: #1b1a1f  control: #3a3a3e  field: #6c6c6f
 text: #ffffff  muted: #8a8c92  faint: #8a8c92
 accent: #4a8ad6
 positive: #44a282  negative: #e65b73  warning: #d9a441

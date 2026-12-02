@@ -47,7 +47,7 @@ Measured values `dataviz` leaves open. It decides anything not listed here.
 - **Axis text is no larger than the data,** 11-12px in grey.
 - **X labels:** 4-8, flat, never rotated, on one step all the way. Choose a step that lands on the end, or leave the end
   unlabelled. Labelling only the two ends hides when things happened. Dates go on a time scale.
-- **Lines** are straight segments; a smoothed curve invents values. No point markers except on hover.
+- **Lines** are straight segments; a smoothed curve invents values. No point markers at rest; the inspected point shows one.
 - **Fill:** none on 7 of 10 time charts. At most a flat tint.
 - **Legends:** none for one series, five items at most, never a series with no data. Every swatch is the mark it explains,
   scaled down, built from the same values as the mark.
@@ -62,7 +62,7 @@ All *judgement* except where noted.
 | Has it drifted from its target? | **Bullet:** one row per part, the current share as a bar with a 1px tick at the target; never two stacked bars to compare |
 | Which way did it flow, and how much? | **Diverging columns:** columns above and below one zero line on one scale, the axis signed and captioned on each side ("Sold" above, "Bought" below), a marked period in a second tone with its own legend entry |
 | Who is away when? | **Timeline:** people by day, each kind of booking with its own mark (calendar rule below) |
-| Is there enough cover? | **Cover matrix:** a team-by-day grid of slack against the minimum (+2, +1, 0, −1), one hue ramping toward `negative`, the headcount on hover |
+| Is there enough cover? | **Cover matrix:** a team-by-day grid of slack against the minimum (+2, +1, 0, −1), one hue ramping toward `negative`, the headcount on hover, focus and tap |
 | When in the day, against last time? | **Time strip:** one row per item on a shared opening-to-closing axis, a 2px grey track, an ink dot for today, a hollow tick for the comparison day |
 | Per period, and the running total? | **Pair** (seen once in the study): the two side by side at equal width, with the same dates |
 | Where? | **Map with a list beside it** (seen once): the list carries the magnitudes |
@@ -174,7 +174,7 @@ a 10-16px gap to the text.
 - Row actions: none on 9 screens, otherwise one kebab at the far right.
 - Reserve a trailing action column only when most rows carry the action. When a row needs doing, its action is a visible ghost
   button or ink text action in one fixed trailing column, never muted grey text, and never stacked so rows change height.
-- Checkboxes only where bulk actions exist.
+- Checkboxes only where bulk actions exist ([selection](#actions)).
 - **Hover and selected:** a 1px outline at 6px radius, or a darker border with a 1px ring. In a list driving a detail pane, the
   selected row takes the `active` fill (*judgement*).
 - **Toolbar:** one search, 30-36px tall.
@@ -202,7 +202,8 @@ The study holds forms on three screens, so this section rests on little.
 
 - **Label above the field,** 14px at 500, 8-10px gap. No floating labels and no placeholder standing in for a label.
 - **Inputs** 38-40px in forms, radius 8-10; toolbar and filter controls 28-40px, median 32. One control height per context.
-- Inputs stay white with a 1px border even on a grey panel; filter and select controls take a border one step darker.
+- On a light theme, inputs stay white even on a grey panel. Inputs and selects take a 1px `field` border
+  ([contrast floor](foundation.md#contrast-floors)); filter buttons take `control`.
 - A leading icon at 14px, 13px from the edge, with text starting at 38px.
 - **Spacing:** 24px from a description to the first label, 16px between fields, 16px to Save.
 - **A joined input and action,** such as a read-only link and Copy, share a border and square their inner corners.
@@ -212,7 +213,33 @@ The study holds forms on three screens, so this section rests on little.
 ### Buttons
 
 Controls run 27-40px tall, median 34. A 6-8px radius in tight styles, full pills in soft ones. One filled primary per screen,
-usually near-black. A secondary is white with a 1px border; a tertiary is text. Controls in one row share one height.
+usually near-black. A secondary is white with a 1px `control` border, unless the style's move draws it as a fill; a tertiary is text. Controls in one row share one height.
+
+## Actions
+
+*Judgement.*
+
+- **Undo over confirmation.** An action is reversible when its reversal stays reachable after the toast has gone: the
+  control toggled back, or Restore where the item went. A reversible action (archive, move, mark done) happens at once, and
+  its toast offers Undo when the item has left the view. If Undo would exist only in the toast, confirm instead. Confirm
+  only what cannot be undone, such as deleting for good, sending, charging or revoking; a confirmation guarding a
+  reversible action is a finding.
+- **An action keeps its name.** A button names its verb, and its object wherever the surroundings do not; never "Submit",
+  "OK" or "Yes". The confirmation's button repeats the verb, the toast reports it in the past tense, and a status uses the
+  same word: Publish, "Publish 3 posts?", "3 posts published", Published.
+- **Unavailable stays in place.** A toolbar, header, menu or form action the person cannot take now stays where it is,
+  [disabled](foundation.md#contrast-floors), so nothing around it moves and its existence is not hidden. Hide only what the
+  person's role can never use. A row's visible button is the exception: it appears only on rows that need it
+  ([tables](#actions-and-paging)), and the row's status says why another row has none.
+- **Modes show and end in one step.** Checking a row turns the table's toolbar, in place and at its height, into a selection
+  bar: the count ("3 selected"), the bulk actions and Clear; Escape clears it when no overlay is open and focus is not in a
+  text field. Editing an object in place marks the mode beside it, follows the view's save model, and Escape cancels it
+  when no overlay is open, asking first only when changes would be lost. With both modes open, Escape cancels the edit and leaves the selection.
+- **Nothing only on hover.** An action or fact shown on hover is also reachable by keyboard focus and by touch. A tooltip
+  that carries a fact sits on a focusable trigger and opens on hover, focus and tap; a tooltip on a button or link only
+  repeats its name. Row actions are visible at rest.
+- **View state persists.** Sort, filters and scroll position survive leaving and returning; filters live in the URL so a
+  view can be shared.
 
 ## Settings
 
@@ -226,7 +253,7 @@ The study has one settings page, so the basis is thin.
 - **A plan-gated feature:** a 48px tinted strip with a 32px button directly above the locked panel, which stays readable.
 - **Do not leave the label column empty beside a tall panel.** Put help or a summary of current values there, or narrow the column.
 - **Destructive actions** (*judgement*) go last in their own section, as a text or outlined button in `negative`, with the
-  consequence in words and a confirmation naming the object.
+  consequence in words and, when it cannot be undone, a confirmation naming the object ([actions](#actions)).
 - **One view per area** (*judgement*). General, members, billing and notifications each get their own view, with the area's name
   as the h1. One long page with the sidebar scrolling to anchors failed in testing.
 - **One save model per view** (*judgement*): every control saves itself with a quiet "Saved" stamp, or one Save per panel at its

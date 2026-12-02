@@ -240,3 +240,14 @@ All *judgement*: the study has no phone screens.
 - **A right rail** moves under the main column or into a tab.
 - **A plan or map with cells under 44px** is for reading on a phone; a list beneath it carries the actions.
 - **Builders** show the work read-only, with the palette as a bottom sheet if editing stays.
+
+## Zoom
+
+*Judgement.* Browser zoom at 200% (WCAG 1.4.4) lays 1440×900 out in a 720×450 viewport, and reflow (WCAG 1.4.10) asks for
+a 320px width. At both:
+
+- **No text clips or overlaps,** and nothing scrolls sideways except inside a table, chart or map.
+- **Sticky bars leave most of the height to content.** A sticky top bar, title row and toolbar stacked at 450px tall can
+  leave no room for rows; let all but one scroll away, and keep a table's header stuck. Judge this on the viewport, not a
+  full-page capture.
+- **The phone rules apply** at 320, and the tablet band at 720.
