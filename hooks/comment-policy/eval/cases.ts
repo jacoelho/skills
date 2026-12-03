@@ -1,8 +1,9 @@
 // Labelled comments for calibrating the judge: `flag` when the policy says the
 // comment should not stay as written, `keep` otherwise. Each case is one comment
-// on `line` (1-based) of `source`. SPEC_IDS are the rule ids the cases'
-// repository defines under specs/, as the hook reads them.
-export type Case = { name: string; path: string; language: string; source: string; line: number; expected: 'flag' | 'keep' }
+// on lines `line` to `end` (1-based, `end` defaulting to `line`) of `source`.
+// SPEC_IDS are the rule ids the cases' repository defines under specs/, as the
+// hook reads them.
+export type Case = { name: string; path: string; language: string; source: string; line: number; end?: number; expected: 'flag' | 'keep' }
 
 export const SPEC_IDS: ReadonlySet<string> = new Set(['DOC-33'])
 
@@ -102,5 +103,88 @@ export const CASES: Case[] = [
     source: "export async function fetchWithRetry(url: string) {\n  // Added for PROJ-42 after the outage.\n  return retry(() => fetch(url), 3)\n}\n",
     line: 2,
     expected: 'flag',
+  },
+  {
+    name: "restates an unexported function's name",
+    path: "identity_xpath.go",
+    language: 'go',
+    source: "\t// identityNameNamespace is the name test prefix:*.\n\tidentityNameNamespace\n\t// identityNameQName is a QName name test.\n\tidentityNameQName\n)\n\n// internIdentityName interns the names of syntax.\nfunc internIdentityName(interner nameInterner, syntax identityNameSyntax) (identityStep, error) {\n\tswitch syntax.kind {\n\tcase identityNameNamespace:\n\t\tns, err := interner.InternNamespace(syntax.namespace)\n\t\tif err != nil {\n\t\t\treturn identityStep{}, err\n",
+    line: 7,
+    expected: 'flag',
+  },
+  {
+    name: "restates a reset method's body",
+    path: "identity_attribute_fields.go",
+    language: 'go',
+    source: "\t// namespaces a prefix:* test names, and valued counts them all. Both stop\n\t// at wildcardFieldNodes.\n\tinNamespace map[namespaceID]uint8\n\tvalued      uint8\n}\n\n// startSet forgets the uses of the set read before.\nfunc (o *attributeFieldObservers) startSet() {\n\to.valued = 0\n\tclear(o.inNamespace)\n}\n\n// tests reports which name tests of the attribute field paths select name: a\n",
+    line: 7,
+    expected: 'flag',
+  },
+  {
+    name: "restates a loop over an index's branches",
+    path: "identity_read.go",
+    language: 'go',
+    source: "type identityDispatchIndex[B any] struct {\n\texact     map[QName][]B\n\tnamespace map[namespaceID][]B\n\tany       []B\n}\n\n// each calls visit with the branches of every name test of the index.\nfunc (index *identityDispatchIndex[B]) each(visit func([]B)) {\n\tfor _, branches := range index.exact {\n\t\tvisit(branches)\n\t}\n\tfor _, branches := range index.namespace {\n\t\tvisit(branches)\n",
+    line: 7,
+    expected: 'flag',
+  },
+  {
+    name: "restates a method name and its parameter",
+    path: "names.go",
+    language: 'go',
+    source: "// newNameInterner returns an interner that writes to table and charges\n// nothing.\nfunc newNameInterner(table *nameTable) nameInterner {\n\treturn nameInterner{table: table}\n}\n\n// chargeNamespaceLookup charges one lookup of the namespace name uri.\nfunc (n nameInterner) chargeNamespaceLookup(uri string) error {\n\tif n.work == nil {\n\t\treturn nil\n\t}\n\treturn n.work.spend(len(uri) / namespaceNameBytesPerStep)\n}\n",
+    line: 7,
+    expected: 'flag',
+  },
+  {
+    name: "restates a map field's type",
+    path: "namespace_text_flow_test.go",
+    language: 'go',
+    source: "type namespaceTextFlow struct {\n\tfset *token.FileSet\n\tinfo *types.Info\n\t// module is the import path of the module the analyzed packages belong\n\t// to.\n\tmodule string\n\t// dirs holds the directory of each analyzed package.\n\tdirs map[*types.Package]string\n\t// callerPaid holds the functions whose reads their callers pay for: a\n\t// call of one is a read by the caller.\n\tcallerPaid map[string]bool\n\tcopies     map[string]string\n\tmovers     map[string]string\n",
+    line: 7,
+    expected: 'flag',
+  },
+  {
+    name: "restates the rules of the spec it cites",
+    path: "inventory.go",
+    language: 'go',
+    source: "\t\t\treturn nil, fmt.Errorf(\"case %q is in shard %q, want %q\", c.ID, name, want)\n\t\t}\n\t}\n\treturn cases, nil\n}\n\n// validateCases checks the case invariants the tests/README.md Corpus Contract\n// states: unique case IDs prefixed by their expected source, known expected\n// values, an error code only on a phase expected invalid, every declared file\n// a path under corpus/, a schema phase with at least one root, unique schema\n// roots and instance names, well-formed provenance whose original expectation\n// differs from the effective one, and well-formed rules and differences.\nfunc validateCases(cases []Case) error {\n\tids := make(map[string]bool, len(cases))\n\tfor i := range cases {\n\t\tc := &cases[i]\n\t\tif ids[c.ID] {\n\t\t\treturn fmt.Errorf(\"case %q is duplicated\", c.ID)\n",
+    line: 7,
+    end: 12,
+    expected: 'flag',
+  },
+  {
+    name: "names the caller a predicate serves, declared outside the shown lines",
+    path: "content_compile.go",
+    language: 'go',
+    source: "// is as long as the run of leaf particles that starts at its first leaf, up\n// to this many, and every number of dfaLeafSets up to eight fills an\n// allocator size class on 32-bit and 64-bit platforms, so the chunks\n// allocate the bytes their leaves would one by one.\nconst leafSetChunk = 8\n\n// leaf reports whether particleNode makes a leaf of p.\nfunc (p contentParticle) leaf() bool {\n\treturn p.Kind == particleElement || p.Kind == particleWildcard\n}\n\n// addFollows makes every tail followed by every position of first.\nfunc (b *dfaBuilder) addFollows(tails []dfaEntry, first []int) error {\n",
+    line: 7,
+    expected: 'keep',
+  },
+  {
+    name: "explains why a fallback branch returns the raw length",
+    path: "source_7.go",
+    language: 'go',
+    source: "func builtinBaseBytes(builtinBase fallbackBase) uint64 {\n\tif isLocalName(builtinBase.name()) {\n\t\treturn uint64(len(builtinBase.text))\n\t}\n\tbase, err := uriref.Parse(builtinBase.text)\n\tif err != nil {\n\t\t// Nothing composes with a name that is no URI reference.\n\t\treturn uint64(len(builtinBase.text))\n\t}\n\treturn escapedBytes(base)\n}\n\n// WithXMLBase applies one xml:base value. Syntactically valid URI forms that\n",
+    line: 7,
+    expected: 'keep',
+  },
+  {
+    name: "states what an integer field counts",
+    path: "particle_overlap.go",
+    language: 'go',
+    source: "\ntype particleAcceptedNameCollector struct {\n\terr      error\n\tanalysis *contentModelAnalysis\n\taccepted *particleAcceptedNames\n\thead     ElementID\n\t// before counts the collected members whose names sort before that of\n\t// head.\n\tbefore int\n}\n\nfunc (c *particleAcceptedNameCollector) collect(entry rawSubstitutionEntry) bool {\n\tc.err = c.analysis.work(1)\n\tif c.err != nil {\n",
+    line: 7,
+    end: 8,
+    expected: 'keep',
+  },
+  {
+    name: "states the meaning of a binary search predicate",
+    path: "identity.go",
+    language: 'go',
+    source: "\nfunc (s *identityState) selectionStartAtDepth(depth int) (int, bool) {\n\tstart := s.selectionsBelowDepth(len(s.selections), depth)\n\treturn start, start < len(s.selections) && s.selections[start].depth == depth\n}\n\n// selectionsBelowDepth returns how many of the first count selections have a\n// depth less than depth.\nfunc (s *identityState) selectionsBelowDepth(count, depth int) int {\n\treturn sort.Search(count, func(i int) bool {\n\t\treturn s.selections[i].depth >= depth\n\t})\n}\n\n",
+    line: 7,
+    end: 8,
+    expected: 'keep',
   },
 ]

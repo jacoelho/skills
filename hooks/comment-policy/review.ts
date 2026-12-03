@@ -1,6 +1,7 @@
 // Pure decisions of the comment review: which comments a turn added, which of
-// them the policy exempts, what the rules and the judge say, and the text the
-// model receives. register.ts owns git, ast-grep, the model call and the hooks.
+// them the policy exempts, what the rules and the judge say, the text the model
+// receives, and the batches and limits of the judge's calls. register.ts owns
+// git, ast-grep, the model call and the hooks.
 
 export const SUPPORTED_EXTENSIONS = ['.go', '.rs', '.ts', '.mts', '.cts', '.tsx', '.js', '.mjs', '.cjs', '.jsx', '.py', '.vue'] as const
 export const MAX_FILES = 200
@@ -8,6 +9,24 @@ export const MAX_FILES = 200
 // its batch; the rest of a turn's comments wait for the next review.
 export const JUDGE_BATCH = 15
 export const MAX_JUDGED = 45
+// A batch of JUDGE_BATCH comments has taken Haiku up to 15 s and 2,800 output
+// tokens, thinking included, measured on batches of the longest comments too,
+// since the reply holds a reasoned entry per comment. The API reserves the token
+// cap against the output-token rate limit as each of a review's batches starts,
+// so the cap stays near the measured need.
+export const JUDGE_MODEL = 'haiku'
+export const JUDGE_EFFORT = 'low'
+export const JUDGE_TIMEOUT_MS = 30_000
+export const JUDGE_MAX_TOKENS = 4096
+
+// The batches one review sends to the judge at once; comments past MAX_JUDGED
+// wait for the next review.
+export function batchesOf<T>(comments: readonly T[]): T[][] {
+  const judged = comments.slice(0, MAX_JUDGED)
+  const batches: T[][] = []
+  for (let i = 0; i < judged.length; i += JUDGE_BATCH) batches.push(judged.slice(i, i + JUDGE_BATCH))
+  return batches
+}
 export const MAX_PENDING = 200
 export const CONTEXT_LINES = 8
 const MAX_REASON = 200
@@ -15,6 +34,8 @@ const EXCERPT = 80
 
 export type Verdict = 'remove' | 'rewrite' | 'rename'
 export const VERDICTS: readonly Verdict[] = ['remove', 'rewrite', 'rename']
+export type Decision = 'keep' | Verdict
+export const DECISIONS: readonly Decision[] = ['keep', ...VERDICTS]
 
 // What changed between two snapshots: added line numbers (1-based) per path,
 // and the trimmed text of every removed line in any path.
@@ -377,26 +398,35 @@ export function ruleFindings(c: Comment): string[] {
   return found
 }
 
+export const needsJudge = (c: Comment) => !isDirective(c) && ruleFindings(c).length === 0
+
+
+// What the judge may decide for a comment, each with the meaning the judge is
+// given; every decision but keep is a finding.
+const DECISION_MEANINGS: Record<Decision, string> = {
+  keep: 'complies with the policy.',
+  remove: 'restates the code, narrates history or the change, is commented-out code, or is not needed.',
+  rewrite: 'worth keeping in substance but breaks the policy as worded (history wording, missing citation, restating part).',
+  rename: 'a better name or type would make the comment unnecessary.',
+}
 
 export const JUDGE_INSTRUCTIONS = `You review code comments that an AI coding agent added in one turn, against the comment policy above.
 
-For each numbered comment, decide whether it should stay. Report only comments that should not stay as written:
-- "remove": restates the code, narrates history or the change, is commented-out code, or is not needed.
-- "rewrite": worth keeping in substance but breaks the policy as worded (history wording, missing citation, restating part).
-- "rename": a better name or type would make the comment unnecessary.
+For each numbered comment, decide whether it should stay, and write one entry for it: your reason in the reason field, then the verdict the reason supports:
+${DECISIONS.map(d => `- "${d}": ${DECISION_MEANINGS[d]}`).join('\n')}
 
-A numbered comment may span several lines: judge it as one comment. Line wrapping, length and blank comment lines are not policy breaks; report a comment only for what its words say.
+A numbered comment may span several lines: judge it as one comment. Line wrapping, length and blank comment lines are not policy breaks; judge a comment only for what its words say.
 
 Keep doc comments on public API that state what callers rely on, license headers, and comments explaining non-obvious intent, constraints, invariants, consequences, or rejected alternatives. A comment stating a limit, an ordering, a unit, or a condition the code relies on ("exactly one", "at most", "before", "must") states a constraint: keep it, even when the code enforces it. When unsure, keep.
 
-Every finding needs evidence copied verbatim from that comment's shown lines: for a restating comment, the code it restates; for history wording or commented-out code, the offending words. A finding whose evidence is not in the shown lines is discarded.
+Every verdict but "keep" needs evidence copied verbatim from that comment's shown lines: for a restating comment, the code it restates; for history wording or commented-out code, the offending words. A finding whose evidence is not in the shown lines is discarded.
 
 Examples:
-- "// increment the counter" above "n++": remove, evidence "n++".
-- "// Insert after the section's last text line, keeping exactly one blank line on each side." above the insertion: keep; it states the blank-line constraint.
-- "// Now uses the cache instead of the database.": rewrite, evidence "Now uses".
+- "// increment the counter" above "n++": reason "it restates n++", verdict remove, evidence "n++".
+- "// Insert after the section's last text line, keeping exactly one blank line on each side." above the insertion: reason "it states the blank-line constraint", verdict keep.
+- "// Now uses the cache instead of the database.": reason "it narrates a change", verdict rewrite, evidence "Now uses".
 
-Reply with JSON only, no prose: {"findings":[{"id":<number>,"verdict":"remove"|"rewrite"|"rename","evidence":"<verbatim excerpt>","reason":"<one sentence>"}]}. An empty list when every comment should stay.`
+Reply with JSON only, with no text before or after it: {"findings":[{"id":<number>,"reason":"<one sentence>","verdict":${DECISIONS.map(d => `"${d}"`).join('|')},"evidence":"<verbatim excerpt; empty for keep>"}]}. In each object the reason field comes before the verdict field. A comment left out of the list is kept, and so is a comment whose entry says keep.`
 
 // A spec rule id, such as ORG-41, as a heading under specs/ defines it.
 const SPEC_ID = /\b[A-Z][A-Z0-9]*-\d+\b/g
@@ -458,9 +488,10 @@ const squash = (t: string) => t.replace(/\s+/g, ' ').trim()
 const sourceLinesOf = (item: string) => squash(item.split('\n').slice(1).join('\n').replace(/^[> ] *\d+ \| /gm, ''))
 
 // The judge's reply, validated: unknown ids, verdicts or shapes are dropped, and
-// so is a finding whose evidence is not in the lines shown for its comment; an
-// unreadable reply throws so the caller can report the judge as failed.
-export function parseVerdicts(text: string, items: readonly string[]): JudgeFinding[] {
+// so is a finding whose evidence is not in the lines shown for its comment or
+// quotes one of the spec rule ids; an unreadable reply throws so the caller can report
+// the judge as failed.
+export function parseVerdicts(text: string, items: readonly string[], ids: ReadonlySet<string>): JudgeFinding[] {
   const count = items.length
   const start = text.indexOf('{')
   const end = text.lastIndexOf('}')
@@ -473,10 +504,17 @@ export function parseVerdicts(text: string, items: readonly string[]): JudgeFind
     const id = f?.id
     const verdict = f?.verdict
     if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || id > count || seen.has(id)) continue
+    // A keep is not a finding: it leaves the comment as if left out of the
+    // reply. A keep never cancels a finding for the same comment, since the
+    // finding quotes its evidence and the keep quotes none, and a keep the
+    // comment's own text talked the judge into must not hide a finding.
     if (typeof verdict !== 'string' || !VERDICTS.includes(verdict as Verdict)) continue
     const evidence = typeof f.evidence === 'string' ? squash(f.evidence) : ''
     if (evidence.length < 3 || !/[\p{L}\p{N}]/u.test(evidence) || !sourceLinesOf(items[id - 1]!).includes(evidence)) continue
     seen.add(id)
+    // A finding that quotes a spec id misread the citation, so the judge's
+    // later entries for that comment are not trusted either.
+    if (quotesSpec(evidence, ids)) continue
     const reason = typeof f.reason === 'string' ? f.reason : ''
     out.push({ id, verdict: verdict as Verdict, evidence, reason })
   }
