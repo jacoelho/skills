@@ -19,7 +19,7 @@ once, then load only the references the current decision needs.
 | --- | --- |
 | Scope, hypotheses, acceptance, stopping, and reporting | [Investigation method](references/investigation-method.md) |
 | Benchmark validity, lifecycle, matched measurements, and uncertainty | [Benchmarking](references/benchmarking.md) |
-| Algorithms, layout, reuse, pooling, compiler behaviour, concurrency, GC, and PGO decisions | [Optimisation decisions](references/optimisation-decisions.md) |
+| Algorithms, layout, reuse, pooling, interning, copy elimination, caller-supplied storage, compiler behaviour, bounds checks, concurrency, GC, PGO and unsafe decisions | [Optimisation decisions](references/optimisation-decisions.md) |
 | Capture endpoints, sampling setup, labels, flight recorder, and capture provenance | [Diagnostic capture](references/capture-and-experiments.md) |
 | Interpret CPU, allocation, retention, contention, labels, and runtime metrics | [Runtime semantics](references/runtime-semantics.md) |
 | pprof CLI pitfalls: regexp filters, pruning, `-mean`, trace-derived profiles | [pprof CLI pitfalls](references/insight-commands.md) |
