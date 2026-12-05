@@ -72,6 +72,67 @@ Zero allocation is an explicit workload/API budget, not a synonym for efficient.
 Heap allocations, allocation bytes, retained capacity, GC scanning, copying, and
 peak process memory can move in different directions.
 
+Go maps do not shrink: `delete` and `clear` keep the table's memory, so a reused
+map sized by one large input retains that size. Replace it when retained memory
+matters more than reallocation.
+
+Interning with `unique.Make` (Go 1.23) can collapse repeated equal values to one
+copy and make comparison a pointer compare, provided callers keep the
+`unique.Handle` rather than the value. A cache that must not keep entries alive can
+hold `weak.Pointer` values and remove dead entries with `runtime.AddCleanup` (Go
+1.24). The rules for weak pointers and cleanups, on reachability, concurrency and
+nil values, are in the `weak` and `runtime.AddCleanup` documentation; build the
+cache from those, not from a summary.
+
+Gate interning and weak caches like a pool: measure duplication or retention first,
+then confirm retained memory, or the count of duplicate values, falls and lookups do
+not cost more than they save. Neither gives a deterministic eviction time. [S12,
+S13, S14]
+
+## Copy elimination
+
+Remove a copy before reaching for unsafe code. Each candidate below hands the caller
+a view or moves data without an intermediate buffer, so it needs the ownership record
+from "Allocation rate is not retention".
+
+- Return a subslice or borrowed view instead of a copy when the lifetime can be
+  stated, as `bufio.Reader.Peek` (until the next read) and `bufio.Scanner.Bytes`
+  (until the next `Scan`) do. A small view of a large buffer keeps the whole
+  buffer reachable.
+- Let `io.Copy` reach a type that implements `io.WriterTo` or `io.ReaderFrom`, so it
+  skips its own intermediate buffer; the method may still buffer internally. For
+  some file and socket pairs, the standard library then uses an OS zero-copy call
+  such as `sendfile` or `splice`. A wrapper that delegates these methods, or embeds
+  a file or connection that has them, bypasses its own `Read` or `Write`, so
+  counting, limits and transforms in those methods stop applying. Confirm the path
+  with allocation and syscall measurement on the target OS rather than assuming it.
+  [S10]
+- Write scattered output with `net.Buffers` instead of joining the pieces first. Its
+  `WriteTo` uses `writev` only on supported platforms and when the destination is
+  one of the standard library's connection types; any other writer, such as a TLS
+  connection or a counting wrapper, gets one `Write` per piece, which can cost more
+  than joining. Measure on the actual writer. `WriteTo` also modifies the value it
+  writes from; read its documentation before reusing one. [S11]
+
+## Caller-supplied storage
+
+An append-style function, `AppendX(dst []byte, ...) []byte`, writes into storage the
+caller provides and lets a caller reuse one buffer across calls. Inside a hot path,
+prefer the standard library's append forms over building a value and copying it:
+`strconv.Append*`, `utf8.AppendRune`, the `binary.BigEndian` and
+`binary.LittleEndian` append methods such as `AppendUint32`, `hash.Hash.Sum(b)`,
+and `encoding.BinaryAppender`/`TextAppender` (Go 1.24) [S12]. `fmt.Appendf` and
+`binary.Append` take `any`, so their arguments can still allocate.
+
+Check the contract: the result may alias `dst`; callers must use the returned slice;
+the contract states what `dst` holds after an error; and a `dst` without enough
+capacity still allocates. Benchmark both a reused `dst` and a nil `dst`. The reused
+case shows the saving; the nil case catches a regression for callers that keep no
+buffer. Add the large-then-small run when `dst` is retained.
+
+Whether an exported API should take caller-supplied storage is an API design decision
+owned by `jacoelho:programming-go-api-design`. Bring it this measurement as evidence.
+
 ## sync.Pool gate
 
 Start with local values or explicitly owned per-session scratch. Introduce a pool
@@ -109,6 +170,43 @@ The package is illustrative; select the actual target. Test code, sinks, changed
 inlining conditions and callers can change escape decisions. Corroborate a reported
 escape with measured allocation behaviour and lifetime. Do not derive an exact
 allocations/op count by counting compiler messages. [S8]
+
+Corroborate bounds-check diagnostics with measurement, as for escape analysis. To
+see which checks remain in a hot loop, run it on the package that holds the hot
+caller, since inlining changes which checks remain:
+
+```bash
+go test -run='^$' -gcflags='-d=ssa/check_bce/debug=1' ./internal/engine 2> bce.txt
+```
+
+`go tool compile -d=ssa/help` lists the SSA debug flags the installed toolchain
+supports.
+
+Rewrites that let the compiler prove an index in range, each with its condition:
+
+- Range over the slice, `for i := range s`, when the loop bound always equals
+  `len(s)`.
+- Reslice a second slice to the first's length, `b = b[:len(a)]`, then index both
+  inside `range a`. One check remains at the reslice. It checks against `cap(b)`,
+  not `len(b)`, so use it only when `len(b) >= len(a)` is already guaranteed;
+  otherwise the loop reads or writes past `len(b)` instead of panicking.
+- Mask an index into a fixed-size array, `t[i&0xff]` on a `[256]T`. This needs a
+  constant mask smaller than the array length, and must not hide an out-of-range
+  index the contract rejects.
+- Convert to an array pointer, `p := (*[4]byte)(b)`, then use constant indexes. One
+  check remains at the conversion, which panics when `len(b) < 4`.
+- Touch the highest index first, `_ = b[3]`, before reading `b[0]` to `b[3]`. It
+  panics on input shorter than 4 bytes before any work, as described below.
+- Guard with an unsigned comparison, `if uint(i) < uint(len(s))`, which also
+  rejects negative `i`.
+
+Which checks a rewrite removes depends on the compiler version; rerun the diagnostic
+after a toolchain upgrade.
+
+An early `_ = s[n-1]` moves the panic earlier: it fires before any partial write,
+and it panics when `n` is 0 even if the loop would not have run. Preserve the panic
+or error contract. Keep such a change only when the benchmark moves; the diagnostic
+shows where checks are, not what they cost.
 
 Inspect generated code only when it answers a specific remaining question. Do not
 add `//go:noinline`, disable bounds checks, build with `-N -l`, or introduce assembly
@@ -160,3 +258,10 @@ exhausted safer candidates, a material measured benefit, a documented
 lifetime/aliasing and concurrency argument, and supported-platform checks. No
 zero-copy view may outlive its source or observe a supposedly immutable string
 being mutated through recycled storage. A benchmark cannot establish memory safety.
+
+Convert with `unsafe.String`, `unsafe.StringData`, `unsafe.Slice` and
+`unsafe.SliceData` (`unsafe.Slice` since Go 1.17, the others since Go 1.20), not the
+deprecated `reflect.StringHeader` and `reflect.SliceHeader`. After `unsafe.String(p,
+n)`, the bytes must never change for the string's lifetime, including through a pool
+or reused buffer. Bytes reached through `unsafe.StringData` must never be modified
+either. [S15]
