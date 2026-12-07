@@ -962,4 +962,6 @@
       containers: containers.map(({ box, support, owner, rowEdges, ...c }) => c),
     };
   };
+  // The overlay is no part of the page; other audits leave it out by this selector.
+  window.__geometry.overlay = "[" + OVERLAY + "]";
 })();

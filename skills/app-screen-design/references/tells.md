@@ -3,6 +3,10 @@
 What to allow, what to avoid, which words to cut, and what a generated dashboard looks like. All of these are defaults
 with reasons.
 
+One test sits under every table here (*judgement*): each mark, border, colour, motion and string must orient the person,
+show a state that can change, or lead to the next action. One that does none of these only shows that it could be made;
+delete it rather than restyle it.
+
 ## Allowed on app screens, with limits
 
 An app screen is read every day, and part of what page advice warns against is the structure of a working screen.
@@ -31,7 +35,10 @@ An app screen is read every day, and part of what page advice warns against is t
 | An icon in a coloured circle or tinted square on every KPI or card (0 of 23) | A label and a number |
 | Rainbow charts: over four hues, a hue per bar, one subject in two hues | One hue per chart, neutrals for the rest |
 | Sparklines on KPIs (0 of 23) | The trend in its own chart, or nowhere |
-| Emoji in greetings, labels, nav or empty states | Words |
+| Emoji in greetings, headings, labels, buttons, nav or empty states | Words; an icon from the screen's one set where it adds meaning |
+| An eyebrow over a heading or card: a tracked uppercase or mono label, a section number ("01", "02"), slashes ("// Overview"), a fake system line ("System status: optimal") | The heading alone; numbers only as data, mono only for IDs, keys and code |
+| An indigo or violet accent (#6366f1, #8b5cf6) or a diagonal gradient that no brand asked for; blurred colour blobs behind content | The style's or the brand's accent, flat; an opaque ground |
+| A card nested only to group, or a tab or notch rising from a card's top edge | Space, a rule or a subheading inside one container; nest only at the levels the style sets |
 | Placeholder names, vanity figures, totals that do not add up | Believable data computed from rows, listed in the report |
 | Status colour on a zero or undefined change | Grey, or the change in words ("+4 (new)") |
 | A dark or saturated sidebar on a light screen; a navy or slate dark theme | The page ground for the sidebar; true neutral darks |
@@ -95,6 +102,11 @@ Copy needed only in a rare state appears in that state, not permanently on the s
 | Facts chained with "·" or "\|" ("12 items · Updated 2m ago · Synced · v2.1") | The one fact the person acts on; a freshness stamp where staleness matters |
 | A field's label repeated by its placeholder and helper text | The visible label; a placeholder only for a format, helper text only for a constraint |
 | Slogans and staccato fragments ("Built different.", "Ship faster. Think less.") | A noun title |
+| Hype verbs and formulas: elevate, supercharge, unleash, unlock, empower, streamline, seamless, intuitive, effortless, cutting-edge, next-gen, game-changing, revolutionary; "not just a dashboard, it's your command centre" | The task's plain verb and noun: "Assign bugs, track progress" |
+| The build or the brief on screen: the stack ("Built with Hugo"), where processing runs ("Processed locally in your browser"), a phrase lifted from the brief ("One campus. One app.") | Nothing. A privacy or processing fact stays only when it changes what the person does, as a scope fact |
+| The system's words for the person's thing: the server's state ("In the queue", "Not processed yet"), a field or enum turned into a label ("Save 3 contacts as known people" from `relation: known`) | What it means for the person, in their words ("Ready in about 5 minutes", "Mark 3 contacts as people you know") |
+| A hint repeating its control ("Add a reference" over "Add a reference to something whose value you know") | A label that says it alone ("Add a known value"), and no hint |
+| A disabled button relabelled as an instruction ("Select items to import") | The verb kept ("Import") with the reason beside it ([actions](components.md#actions)) |
 
 **The deletion test.** Remove the string and look again. If the person loses nothing they need to decide or act, it
 goes. A sentence that could sit unchanged on another product's screen ("Everything you need in one place", "Stay on top
@@ -102,7 +114,10 @@ of your work") fails by default: it names a feeling, not this product's data or 
 
 **Real state.** A status pill, badge, dot or stamp ("Live", "New", "Synced", "All systems operational") stays only if
 it renders from a value the product tracks: a condition, a field, a query result. Markup that always renders with fixed
-text is decoration; delete it. A pulsing loading skeleton is not a status mark.
+text is decoration; delete it. A value that cannot differ where it shows is decoration too: "Active" on the signed-in
+person's profile, "Verified" beside the product's own logo. Mark the state that departs from the normal one
+("Disconnected", "Sync failed", "Syncing, 3 left"), and leave the normal one unmarked. A mark animates only while a
+process it reports is running, and stops when it ends. A pulsing loading skeleton is not a status mark.
 
 ### Working the pass
 
@@ -139,6 +154,8 @@ text is decoration; delete it. A pulsing loading skeleton is not a status mark.
 | An equal four-up grid whatever the data, with orphan cells and stretched cards | A column count chosen by item count; spans that change by row and land on the same lines |
 | Neon on dark, glowing borders, glass | True neutral darks, lightness steps, colour on the data |
 | The kit's own face: Geist or Inter on #f8f8f8 with white 12px cards and no hue on the data, or lime on black | One face from the brief and one element only this product has |
+| The "tasteful" kit that replaced the purple one: cream paper (#fbf9f5), an editorial serif (Fraunces, Playfair, Cormorant) with a mono, terracotta, clay or sage accents, "//" before headings | A ground and face from the product's world and the chosen style; a tint stays when it comes from the product's material, as the styles' ground options do |
+| A pulsing dot or a "Live", "Synced" or "System ready" badge on a screen whose state never changes | Marks only for states that can change, animated only while a process runs (real state, under [copy](#copy)) |
 | A coloured icon per category in a list | One grey icon set; colour, if any, on the numbers |
 | Row actions, details or a delete icon that appear only on hover | Actions visible at rest; anything on hover also reachable by focus and touch ([actions](components.md#actions)) |
 | An illustration and "No data yet" in an empty chart | The zero line drawn, and one sentence in the frame |

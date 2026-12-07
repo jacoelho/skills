@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Runs geometry.js on a page at several widths in headless Chromium and writes
-// one JSON report and one annotated full-page screenshot per width.
+// Runs geometry.js and consistency.js on a page at several widths in headless Chromium and
+// writes one JSON report and one annotated full-page screenshot per width.
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -10,6 +10,7 @@ import { parseArgs } from "node:util";
 const here = dirname(fileURLToPath(import.meta.url));
 const references = join(here, "..", "references");
 const GEOMETRY = readFileSync(join(here, "geometry.js"), "utf8");
+const CONSISTENCY = readFileSync(join(here, "consistency.js"), "utf8");
 const MAX_HEIGHT = 20_000;
 
 const USAGE = `usage: node audit.mjs <url> [options]
@@ -18,7 +19,8 @@ const USAGE = `usage: node audit.mjs <url> [options]
   --widths <list>    viewport widths (default 1440,768,390)
   --height <px>      viewport height (default 900)
   --style <slug>     tokens from references/styles.md over the foundation defaults
-  --tokens <file>    "name: 12px" lines or a JSON object; applied after --style
+  --tokens <file>    "name: 12px" and "name: #hex" lines or a JSON object; applied after --style
+  --fonts <list>     the typefaces text may be set in (default: the style's, with --style)
   --root <selector>  the canvas (default main, then [role=main], then body)
   --exclude <sel>    regions laid out by data, such as a timeline or map
   --containers <sel> elements to measure as containers besides landmarks and surfaces
@@ -30,19 +32,50 @@ const USAGE = `usage: node audit.mjs <url> [options]
 Playwright is resolved from this folder's ancestors or PW_DIR; CHROMIUM_PATH
 points at an existing Chromium build.`;
 
-export function styleTokens(slug) {
-  const foundation = readFileSync(join(references, "foundation.md"), "utf8");
-  const base = foundation.match(/Either theme:\s*```\n([\s\S]*?)```/);
-  if (!base) throw new Error("foundation.md: no code block after 'Either theme:'");
+function styleSection(slug) {
   const styles = readFileSync(join(references, "styles.md"), "utf8");
   const section = styles.split(/^## /m).find((s) => s.split("\n")[0].includes(`(\`${slug}\`)`));
   if (!section) {
     const known = [...styles.matchAll(/^## .*\(`([a-z-]+)`\)/gm)].map((m) => m[1]);
     throw new Error(`unknown style ${slug}; styles.md has ${known.join(", ")}`);
   }
+  return section;
+}
+
+// The foundation's tokens for either theme and for the style's theme, then the style's own block.
+export function styleTokens(slug) {
+  const section = styleSection(slug);
+  const foundation = readFileSync(join(references, "foundation.md"), "utf8");
+  const theme = styleTheme(slug);
+  const blocks = ["Either theme", theme].map((label) => {
+    const block = foundation.match(new RegExp(`${label}:\\s*\`\`\`\\n([\\s\\S]*?)\`\`\``));
+    if (!block) throw new Error(`foundation.md: no code block after '${label}:'`);
+    return block[1];
+  });
   const block = section.match(/```\n([\s\S]*?)```/);
   if (!block) throw new Error(`styles.md: style ${slug} has no token block`);
-  return `${base[1]}\n${block[1]}`;
+  return [...blocks, block[1]].join("\n");
+}
+
+export function styleTheme(slug) {
+  const theme = styleSection(slug).match(/^(Light|Dark),/m)?.[1];
+  if (!theme) throw new Error(`styles.md: style ${slug} names no Light or Dark theme`);
+  return theme;
+}
+
+// The families the style's Type line falls back to: text set first in one of them has lost the style's face.
+export function styleFallbacks(slug) {
+  const list = styleSection(slug).match(/\*\*Type\.\*\*[^.]*?falling back to ([^.]+)/)?.[1];
+  return list ? list.split(",").map((f) => f.trim()).filter(Boolean) : [];
+}
+
+// The style's typefaces: the first family of its Type line and its second face, if any.
+export function styleFonts(slug) {
+  const section = styleSection(slug);
+  const first = section.match(/\*\*Type\.\*\*\s*([^,.]+)/)?.[1].trim();
+  if (!first) throw new Error(`styles.md: style ${slug} has no Type line`);
+  const second = section.match(/Second face:\s*([^,.]+)/)?.[1].trim();
+  return [first, second].filter(Boolean);
 }
 
 export function loadPlaywright() {
@@ -62,6 +95,11 @@ export function loadPlaywright() {
 export async function audit(page, opts = {}) {
   await page.evaluate(GEOMETRY);
   return page.evaluate((o) => window.__geometry(o), opts);
+}
+
+export async function consistency(page, opts = {}) {
+  await page.evaluate(CONSISTENCY);
+  return page.evaluate((o) => window.__consistency(o), opts);
 }
 
 // A shell whose main scrolls shows only the viewport, in the capture and to the measurement.
@@ -104,9 +142,18 @@ export function readTokens(file) {
   }
 }
 
+const ENTRANCE_MS = 3000;
+
+// Resolves when every finite animation has finished, or after ms; an endless one never finishes.
+function finishAnimations(ms) {
+  const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+  return Promise.race([Promise.all(finite.map((a) => a.finished.catch(() => {}))), new Promise((done) => setTimeout(done, ms))]);
+}
+
 function summary(report) {
   const g = (groups) => groups.map((x) => `${x.px}${x.token ? `=${x.token}` : ""}(${x.count})`).join(" ") || "-";
   const c = report.census;
+  const s = report.consistency;
   const lines = [
     `## ${report.meta.viewport.width}px  root ${report.meta.root}  canvas ${report.meta.canvas}  blocks ${report.meta.blocks}`,
     `   edges     left ${g(report.edges.left)}  right ${g(report.edges.right)}`,
@@ -116,8 +163,14 @@ function summary(report) {
     `   controls  ${g(c.controlHeights)}`,
     `   insets    ${g(c.cardInsets)}`,
     `   shadows   ${c.shadows.length}`,
-    `   findings  ${report.findings.length}`,
+    `   fonts     ${s.fonts.map((f) => `${f.family}(${f.count})`).join(" ") || "-"}`,
+    `   colours   ${Object.entries(s.colours).map(([role, list]) => `${role} ${list.length}`).join("  ")}`,
+    `   hues      ${s.hues.map((h) => `${h.hex}(${h.count})`).join(" ") || "-"}`,
+    `   geometry findings     ${report.findings.length}`,
     ...report.findings.map((f) => `   - [${f.check}] ${f.message}`),
+    ...s.meta.unusedTokens.map((t) => `   unused colour token ${t.name}: ${t.value} (${t.reason})`),
+    `   consistency findings  ${s.findings.length}`,
+    ...s.findings.map((f) => `   - [${f.check}] ${f.message}`),
   ];
   return lines.join("\n");
 }
@@ -131,6 +184,7 @@ async function main() {
       height: { type: "string", default: "900" },
       style: { type: "string" },
       tokens: { type: "string" },
+      fonts: { type: "string" },
       root: { type: "string" },
       containers: { type: "string" },
       exclude: { type: "string" },
@@ -147,6 +201,14 @@ async function main() {
   }
   const url = positionals[0];
   const tokens = [values.style && styleTokens(values.style), values.tokens && readTokens(values.tokens)].filter(Boolean);
+  const fonts = values.fonts ? values.fonts.split(",").map((f) => f.trim()).filter(Boolean) : values.style ? styleFonts(values.style) : undefined;
+  const fallbacks = !values.fonts && values.style ? styleFallbacks(values.style) : undefined;
+  // A style's colours are for its own theme, which is also the scheme the page is loaded in unless --scheme
+  // names one; under the other scheme only --tokens colours are checked.
+  const theme = values.style && styleTheme(values.style).toLowerCase();
+  const otherScheme = theme && ["light", "dark"].includes(values.scheme) && values.scheme !== theme;
+  if (otherScheme) console.error(`style ${values.style} is ${theme}; its colours are not checked under --scheme ${values.scheme}`);
+  const colourTokens = [!otherScheme && values.style && styleTokens(values.style), values.tokens && readTokens(values.tokens)].filter(Boolean);
   const tokenSource = [values.style && `style ${values.style}`, values.tokens].filter(Boolean).join(" and ");
   const prep = values.prep ? (await import(pathToFileURL(resolve(values.prep)).href)).default : undefined;
   const widths = values.widths.split(",").map(Number);
@@ -158,20 +220,28 @@ async function main() {
     mkdirSync(values.out, { recursive: true });
     const target = reportName(url, values.prep);
     for (const width of widths) {
-      const page = await browser.newPage({ viewport: { width, height: +values.height }, colorScheme: values.scheme || "no-preference", reducedMotion: "reduce" });
+      const page = await browser.newPage({ viewport: { width, height: +values.height }, colorScheme: values.scheme || theme || "no-preference", reducedMotion: "reduce" });
       await page.goto(url, { waitUntil: "load" });
       await page.evaluate(() => document.fonts.ready);
       if (values["wait-for"]) await page.waitForSelector(values["wait-for"], { timeout: 60_000 });
       await page.waitForTimeout(+values.settle);
       const hidden = await fitScrollers(page);
       if (hidden) console.error(`${width}px: a scrolling region still hides ${hidden}px at a ${MAX_HEIGHT}px viewport; the capture and measurement miss it`);
-      if (prep) await prep(page, width);
+      if (prep) {
+        await prep(page, width);
+        await page.evaluate(() => document.fonts.ready);
+      }
       const report = await audit(page, { tokens: tokens.length ? tokens : undefined, root: values.root, exclude: values.exclude, containers: values.containers, rows: true }).catch((err) => {
         throw new Error(/tokens:/.test(err.message) ? `${tokenSource}: ${err.message.replace(/^.*?tokens: /s, "")}` : err.message);
       });
       const base = join(values.out, `${target}-${width}`);
-      writeFileSync(`${base}.json`, JSON.stringify(report, null, 1));
       await page.screenshot({ path: `${base}.png`, fullPage: true });
+      // Decoration is judged as most people see it, with motion on and entrances finished; geometry
+      // and the capture are taken at rest, before motion is turned on.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.evaluate(finishAnimations, ENTRANCE_MS);
+      report.consistency = await consistency(page, { tokens: colourTokens.length ? colourTokens : undefined, fonts, fallbacks, exclude: values.exclude });
+      writeFileSync(`${base}.json`, JSON.stringify(report, null, 1));
       await page.close();
       console.log(`${summary(report)}\n   report ${base}.json  capture ${base}.png\n`);
     }

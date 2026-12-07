@@ -15,8 +15,9 @@ measurements; sizes and ranges are measured or tested. A rule with no count, or 
 or judgement. Treat all of it as defaults
 with reasons, and break one when the product gives you a better reason.
 
-This skill ships specifications and, for step 8, a measurement script, [geometry.js](scripts/geometry.js), with a
-headless runner, [audit.mjs](scripts/audit.mjs). Build in the project's own stack and components.
+This skill ships specifications and, for step 8, two measurement scripts, [geometry.js](scripts/geometry.js) for layout
+and [consistency.js](scripts/consistency.js) for colour, typefaces, decoration and copy, with a headless runner,
+[audit.mjs](scripts/audit.mjs). Build in the project's own stack and components.
 
 ## Boundaries with other skills
 
@@ -122,7 +123,9 @@ its fallback wherever a target browser lacks a feature.
 Motion is feedback only: press, hover, focus, a menu opening, a row arriving. Nothing on the screen performs an entrance.
 
 Write copy by the ladder in [tells.md](references/tells.md#copy). Open questions, notes for reviewers of this build,
-prototype badges, sample-data warnings and demo controls go in the report, not on the screen.
+prototype badges, sample-data warnings and demo controls go in the report, not on the screen. The brief, the prompt and
+the implementation are instructions to you, not copy: a phrase from them reaches the screen only if the product's user
+would say it, and a field or enum name never does.
 
 ### 6. Data that tells the truth
 
@@ -156,18 +159,19 @@ Measure before judging geometry (*judgement*). A screenshot cannot show a 2px dr
 rendered page, with the style's tokens and with menus, dialogs and sheets open as well as closed. It reads only the DOM,
 so the stack does not matter.
 
-- **Headless:** `node "${CLAUDE_SKILL_DIR}/scripts/audit.mjs" <url> --style <slug>` measures at 1440, 768 and 390 and
+- **Headless:** `node "${CLAUDE_SKILL_DIR}/scripts/audit.mjs" <url> --style <slug>` runs both scripts at 1440, 768 and 390 and
   writes a JSON report and an annotated full-page capture per width to `.geometry/`; keep that folder out of version
   control. For [zoom](references/layout.md#zoom), run again with `--widths 320,720 --height 450` to measure both layouts.
   Its capture is full-page, and the audit grows the viewport to fit a scrolling region, so it cannot show what a
   450px-tall viewport leaves: judge sticky bars on the 720×450 screenshot. If Playwright is missing, install it into a scratch
   folder (`npm i --prefix <dir> playwright`) and set `PW_DIR=<dir>`. `--wait-for <selector>` waits for content that loads after the page, `--prep <file.mjs>` opens an
   overlay before measuring (run once per overlay), `--tokens <file>` adds an existing design system's values over the
-  style as `name: 12px` lines or JSON, `--root` names the canvas when the page has no `main`, `--containers` names elements to measure as containers, and
+  style as `name: 12px` and `name: #hex` lines or JSON, `--fonts <list>` names a brand's typefaces in place of the style's, a style's face option (another ground or accent) is not in its block and goes in `--tokens`, the page loads in the style's theme unless `--scheme` names another, which checks colours against `--tokens` alone, `--root` names the canvas when the page has no `main`, `--containers` names elements to measure as containers, and
   `--exclude` leaves out regions laid out by data, such as a timeline, calendar or map. `--help` lists the rest.
-- **Live browser:** evaluate the contents of `scripts/geometry.js` in the page, then call
-  `window.__geometry({ tokens })`, where `tokens` is the foundation's "Either theme" block followed by the style's block,
-  as text. This is what `--style` passes. Add `rows: true` only when you need every row's measurements.
+- **Live browser:** evaluate the contents of `scripts/consistency.js` and `scripts/geometry.js` in the page, and
+  call `window.__consistency({ tokens, fonts, fallbacks })` and `window.__geometry({ tokens })`. `tokens` is the foundation's "Either theme" block and its block for the style's theme, followed by the
+  style's block, as text; `fonts` lists the style's typefaces and `fallbacks` the families its Type line falls back to. This is what `--style` passes. Add `rows: true` to the
+  geometry call only when you need every row's measurements.
 
 Always pass the tokens. With them, each value is checked against the tokens of its own role (`gap` for gutters, `pad`
 for card insets, `radius-card` and `radius-sheet` for panels, `radius-control` for controls, `control-height`), and one
@@ -194,6 +198,38 @@ left to right only. Judge those on the capture. No findings means none of the ch
 is aligned. Any position or size you report must come from this audit; with no browser that can run it, say so and call
 any measurement from a screenshot approximate.
 
+The consistency audit reports under `consistency` in the same JSON, with its own findings. It reads the whole page,
+including the nav, except `--exclude` regions:
+
+- **Colour.** Every text, fill and border colour is composited over what it sits on and matched to the nearest colour
+  token; one more than ΔE 2 from every token is a `colour-off-token` finding naming the nearest. Icons (an svg up to
+  32px) are checked; chart marks are counted, not checked. Without colour tokens it reports text or border colours within
+  ΔE 3 of each other as drift, except one translucent colour painted over two surfaces;
+  fills are left out, since a surface one tone step from the ground is about that close. A template indigo or violet,
+  including a gradient stop, is reported unless it is a token. Text below 4.5:1, or 3:1 at 24px or 18.66px bold, is
+  reported; disabled controls are exempt. Text on a gradient, on an image larger than an icon, over a positioned layer or
+  picture, or in an endless animation is not measured, nor are its colours. A translucent or unreadable colour token
+  is left out and listed under `meta.unusedTokens`.
+- **Typefaces.** A family that is not available reports what renders instead; a family that is not the style's is
+  reported, except a generic one such as a browser-default `monospace` or an icon font, and one the style only falls
+  back to is reported as such; a third rendered family is reported.
+- **Decoration and copy.** Gradients, blur, an animation that never ends outside a busy or progress region (the runner
+  checks with motion on, as most people see the page, after entrance animations finish), more than one
+  tracked uppercase label, uppercase table headers, eyebrows over headings, emoji, and strings matching the marketing,
+  build and placeholder patterns of [tells.md](references/tells.md). A copy finding names a string to put through the
+  ladder; it is not a verdict.
+
+The census counts colours by role and lists the hues (chroma over 10) with where they sit: compare it with question 3
+and the style's colour budget, which the script does not measure. It cannot tell a person's tint or a product picture's
+colour from a stray one; exclude those regions or judge the finding.
+
+Known limits of the consistency audit: it composites over white, so a page whose dark canvas comes only from
+`color-scheme: dark` gives false contrast and colour findings; a generic stack such as `ui-sans-serif, system-ui` is
+neither reported as off the style nor resolved to the face it renders; a select whose chevron has `background-size: auto`
+is not measured; SVG `<text>` is not read; a typed acronym header such as "HTTP" is reported as uppercase; nested
+(DTCG) token JSON is not read, so pass flat `name: value` pairs; and a page with thousands of pictures and positioned
+layers is slow to read.
+
 Answer these in writing:
 
 1. Does the biggest thing answer the screen's question, is it read first, and is the largest figure the one answering the
@@ -213,6 +249,8 @@ Answer these in writing:
 8. Does every block the brief names show on the first screen, with the most frequent job one click away?
 9. Does every overlay close with Escape, and with an outside click where intended, and return focus to the control that
    opened it?
+10. Does every animation, border, badge, icon and label orient the person, show a state that can change, or lead to an
+    action? Is any word on screen from the brief, the stack or the data model rather than the person's task?
 
 Then check against [tells.md](references/tells.md). Fix the worst three and look again, three rounds at most.
 
