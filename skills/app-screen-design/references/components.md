@@ -225,7 +225,7 @@ usually near-black. A secondary is white with a 1px `control` border, unless the
   only what cannot be undone, such as deleting for good, sending, charging or revoking; a confirmation guarding a
   reversible action is a finding.
 - **An action keeps its name.** A button names its verb, and its object wherever the surroundings do not; never "Submit",
-  "OK" or "Yes". The confirmation's button repeats the verb, the toast reports it in the past tense, and a status uses the
+  "OK" or "Yes". A disabled button keeps it too: "Import", never "Select items to import"; the reason sits beside it. The confirmation's button repeats the verb, the toast reports it in the past tense, and a status uses the
   same word: Publish, "Publish 3 posts?", "3 posts published", Published.
 - **Unavailable stays in place.** A toolbar, header, menu or form action the person cannot take now stays where it is,
   [disabled](foundation.md#contrast-floors), so nothing around it moves and its existence is not hidden. Hide only what the
