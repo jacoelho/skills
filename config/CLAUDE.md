@@ -50,6 +50,8 @@ Apply these principles to capabilities affected by the task. Scale design work t
 
 - Keep domain decisions deterministic and side-effect-free where practical. Isolate I/O, clocks, randomness, concurrency, storage, transport, frameworks, and vendor integrations at the edges, so decisions can be tested without fakes for time, I/O or ordering.
 
+- Model data as plain values and behaviour as functions over them, rather than layers of classes, wrappers or service objects. Plain data can be inspected, compared, serialised and tested without building an object graph, and functions compose without hidden state.
+
 - Keep dependencies explicit and acyclic. Pass dependencies directly. Use narrow, consumer-owned interfaces only at real boundaries. Avoid globals, service locators, hidden registries, implicit initialisation, and cross-module reach-through: they hide what a module needs and what a test must substitute.
 
 - Choose the smallest design that satisfies the stated constraints. Every abstraction must remove more complexity than it introduces. Avoid speculative generality and frameworks designed for hypothetical future requirements.
