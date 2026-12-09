@@ -24,6 +24,7 @@ When the material leaves the main point or audience unclear, say so rather than 
 
 - Do not invent statistics, studies, quotations, causes, examples presented as real, or first-person experience. An illustration must be permitted by the material and clearly hypothetical.
 - You may state a connection the premises entail. Do not add a factual premise, and keep inference distinguishable from observation.
+- In the reader pass (step 4 in `SKILL.md`), write the main argument as premises and a conclusion to find an unstated premise. Keep this outline out of the output. In repair, restore a premise the text omits when the source states it. When the source does not state it, report the gap. On Review, report a premise the text omits.
 - "May" does not become "will". An observation does not become a cause. An opinion does not become a finding.
 - Preserve the source's actual strength. Over-caution is also a distortion: a recurring observation must not shrink into a mere possibility.
 - Keep quotations exact, and remove the quotation marks from anything paraphrased.
