@@ -40,33 +40,33 @@
 
 Apply these principles to capabilities affected by the task. Scale design work to the change; broader refactoring needs evidence that it is necessary for correctness or the requested outcome.
 
-- Organise code by vertical business capability, not horizontal technical layer. Each module owns its vocabulary, state, invariants, behaviour, contracts, and tests.
+- Organise code by vertical business capability, not horizontal technical layer. Each module owns its vocabulary, state, invariants, behaviour, contracts, and tests, so a business change lands in one module.
 
 - Give every fact, invariant, state transition, and capability one authoritative owner. Use a canonical representation within each boundary; justify additional representations or execution paths by concrete constraints. Avoid competing writers, duplicate state machines, and split ownership.
 
-- Make illegal states unrepresentable where practical. Enforce invariants when values are created and when state transitions occur.
+- Make illegal states unrepresentable where practical. Enforce invariants when values are created and when state transitions occur, so code downstream need not re-check them.
 
-- Validate and normalise external data at each trust boundary; avoid redundant validation within a trusted boundary. Do not pass partially valid, vendor-specific, transport-shaped, or storage-shaped data into domain logic.
+- Validate and normalise external data at each trust boundary; avoid redundant validation within a trusted boundary. Do not pass partially valid, vendor-specific, transport-shaped, or storage-shaped data into domain logic, so domain code can trust its inputs and outlive a vendor or transport change.
 
-- Keep domain decisions deterministic and side-effect-free where practical. Isolate I/O, clocks, randomness, concurrency, storage, transport, frameworks, and vendor integrations at the edges.
+- Keep domain decisions deterministic and side-effect-free where practical. Isolate I/O, clocks, randomness, concurrency, storage, transport, frameworks, and vendor integrations at the edges, so decisions can be tested without fakes for time, I/O or ordering.
 
-- Keep dependencies explicit and acyclic. Pass dependencies directly. Use narrow, consumer-owned interfaces only at real boundaries. Avoid globals, service locators, hidden registries, implicit initialisation, and cross-module reach-through.
+- Keep dependencies explicit and acyclic. Pass dependencies directly. Use narrow, consumer-owned interfaces only at real boundaries. Avoid globals, service locators, hidden registries, implicit initialisation, and cross-module reach-through: they hide what a module needs and what a test must substitute.
 
 - Choose the smallest design that satisfies the stated constraints. Every abstraction must remove more complexity than it introduces. Avoid speculative generality and frameworks designed for hypothetical future requirements.
 
-- Use domain language consistently: one term per concept and one meaning per term. Name modules after the capability they own, not vague roles such as `manager`, `core`, `common`, `engine`, or `utils`.
+- Use domain language consistently: one term per concept and one meaning per term. Name modules after the capability they own, not vague roles such as `manager`, `core`, `common`, `engine`, or `utils`, which attract unrelated code.
 
 - Centralise duplicated policy, knowledge, and invariants, not merely similar syntax. Small code duplication is preferable to false coupling. Duplicated business rules are not.
 
 - Localise change. A conceptual change should be an edit to its owner, and an edit to one module should not alter behaviour elsewhere through undeclared dependencies. Treat hidden cross-module dependencies — implicitly shared configuration, coupling through strings or naming conventions, implicit ordering — as defects. Coordinated changes are justified only when the modules genuinely evolve together.
 
-- Make data flow, mutation, ownership, and lifecycle visible. Prefer immutable values and explicit transitions. Every mutable resource, task, goroutine, queue, cache, and connection has one owner and a defined start, stop, cancellation, and failure path.
+- Make data flow, mutation, ownership, and lifecycle visible. Prefer immutable values and explicit transitions. Every mutable resource, task, goroutine, queue, cache, and connection has one owner and a defined start, stop, cancellation, and failure path, so leaks and orphaned work have someone to fix them.
 
-- Bound all work. Define limits for concurrency, memory, queues, batches, retries, and execution time. Avoid unbounded accumulation and hidden background work.
+- Bound all work. Define limits for concurrency, memory, queues, batches, retries, and execution time. Avoid unbounded accumulation and hidden background work, so overload degrades predictably instead of exhausting memory or time.
 
-- Make distributed-system semantics explicit: ordering, delivery guarantees, acknowledgement points, retries, idempotency, deduplication, consistency, backpressure, timeout behaviour, and partial failure.
+- Make distributed-system semantics explicit: ordering, delivery guarantees, acknowledgement points, retries, idempotency, deduplication, consistency, backpressure, timeout behaviour, and partial failure. Each is a choice with failure consequences; left implicit, it is discovered in production.
 
-- Prefer partitioned ownership and local decisions over global coordination, shared mutable state, hot rows, central locks, or singleton coordinators.
+- Prefer partitioned ownership and local decisions over global coordination, shared mutable state, hot rows, central locks, or singleton coordinators, which cap throughput and fail as a unit.
 
 - Presentation and transport layers translate, render, validate transport shape, and invoke domain validation. Domain modules own business rules, domain state transitions, and validation policy.
 
@@ -116,10 +116,3 @@ Apply these principles to capabilities affected by the task. Scale design work t
 - Use `jacoelho:critic` as its description directs. Resolve material findings within scope, and report remaining findings or review limitations in the final response.
 - Give each assignment one owner, a question or outcome, relevant evidence, permitted edits, and a completion criterion. Partition write ownership; agents sharing a worktree must preserve others' edits. Avoid duplicating delegated work. The delegating agent integrates results, verifies claims, and owns completion.
 - Do not claim a consultation or delegation that did not occur.
-
-## Commits and pull requests
-
-- Write commit messages and PR descriptions with the `jacoelho:technical-writing` skill, using its commit-message profile for both.
-- Title: conventional commit (`fix: ...`, `feat: ...`), naming the specific change.
-- Body: prose paragraphs, one change per paragraph, leading with behaviour and breaking changes. A large change gets more paragraphs, not denser ones. A short list is allowed for three or more parallel items, such as renamed fields or removed options. No headings or hard wrapping. Use the same text for the commit and the PR description.
-- Do not report verification in either: no paragraph on which tests, linters, benchmarks or CI checks ran or passed. Report that in the conversation instead.
