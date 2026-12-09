@@ -45,6 +45,7 @@ A paragraph break is a claim: the blank line tells the reader one unit of though
 - Keep technical terms to three words or fewer. Restructure a longer one with "of", "for" or "on". Spell out a long official name on first use, then use one short form.
 - Prefer short, literal words. Avoid idioms and figurative phrasal verbs ("roll out", "spin up") when a direct verb ("release", "start") fits. Avoid figures that stand in for a statement, such as "load-bearing" for "necessary" or "earns its keep" for "is worth keeping". Use a figure only when it explains what the literal phrase cannot, and only once: a figure repeated through a section stands in for the explanation.
 - Use one term for one concept. Do not vary technical nouns for style.
+- Outside PR descriptions and commit messages, a time word can date a claim about state: "currently", "recently", "now supports". Cut it when it clearly limits nothing. When it limits the claim to a time, or that is unclear, name the version or date the source gives. Without one, keep the word and report it.
 - Introduce an acronym on first use unless the audience already treats it as a standard term.
 - Replace unsupported adjectives such as "robust", "seamless", "scalable" or "simple" with the mechanism or consequence the source gives. If it gives none, cut the adjective.
 
