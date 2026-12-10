@@ -45,9 +45,19 @@ Everything else is the user's decision. A never-trivial node stays the user's wh
 
 Work the remaining tree in rounds. The **frontier** is every open decision whose prerequisites are settled: the questions you can ask now without guessing at answers you have not heard. Ask at most four questions a round, then wait. A question whose answer depends on another question still open in this round belongs to a later round.
 
-A question may also be a **pivot**: one proposal that bundles two or three frontier decisions, none of them never trivial, and names each with the option it proposes, such as "Treat this as a quick fix: patch the failing path and skip the refactor?" Its Alternatives line gives the alternatives per decision, not per combination. A yes settles exactly the decisions it names, as the user's answers; any other answer settles what the user states, and the rest stay on the frontier. Nothing is inferred from a pivot.
+A question may also be a **pivot**: one proposal that bundles two or three frontier decisions, none of them never trivial, and names each with the option it proposes, such as "Treat this as a quick fix: patch the failing path and skip the refactor?" In the text form, its Alternatives line gives the alternatives per decision, not per combination. Accepting it settles exactly the decisions it names, as the user's answers. Declining it settles nothing: its decisions stay on the frontier, each asked on its own from then on, and the pivot is not offered again. An answer in the user's own words settles only the decisions it states; the rest stay on the frontier, each asked on its own. Nothing is inferred from a pivot.
 
-Pick first the decisions step 3 calls never trivial (ambition, what may change, publishing, approval), each asked on its own, then the rest. Within each group, prefer the question whose plausible answers close the most open decisions on average: count, for each answer, the branches under the options it rules out and the decisions it settles, each once. Rank a pivot by its yes case, since any other answer leaves its decisions where they were. Break ties by the higher cost of getting it wrong. The rest of the frontier waits for the next round, by when an answer may have settled it.
+Pick first the decisions step 3 calls never trivial (ambition, what may change, publishing, approval), each asked on its own, then the rest. Within each group, prefer the question whose plausible answers close the most open decisions on average: count, for each answer, the branches under the options it rules out and the decisions it settles, each once. Rank a pivot like any other question, by the average of its accepted case and its declined case, which closes nothing. Break ties by the higher cost of getting it wrong. The rest of the frontier waits for the next round, by when an answer may have settled it.
+
+Ask each round with the `AskUserQuestion` tool, one question per decision or pivot, up to its limit of four:
+
+- **header**: a short title of at most 12 characters.
+- **question**: standing on its own, since the user may see only the dialog: name what it is about. Put the evidence for the recommendation in the Recommended option's description. Ask a single decision neutrally ("Which part should the review cover?"), so the options answer it; ask a pivot as the proposal.
+- **options**: two to four, the recommendation first with " (Recommended)" at the end of its label, each with a description saying what it would mean for the work. For a decision whose answer is a set, such as which modules are in scope, set `multiSelect`, list the recommended members first and mark each " (Recommended)"; the set the user selects is their answer, and an empty selection leaves the decision open. For a pivot, exactly two options: accept the bundle as proposed (Recommended), or decline it and take its decisions one at a time, with the decline option's description naming each bundled decision's alternatives. The user can always pick Other and type an answer.
+
+If the user dismisses the dialog and writes in chat, read that message as the round's answers, or as a request for the prompt now; a message that changes the original prompt sends you back to step 1. If they dismiss it with no message, it does not count as a round: ask the same round once as text.
+
+When `AskUserQuestion` is not available, or a decision in the round has more than four real options, ask the whole round as text instead:
 
 ```
 **Q1. <title>**: <one proposal, phrased as your recommendation, such as "Limit the review to internal/billing?"> Alternatives: <each other option and what it would mean for the work>
@@ -61,7 +71,7 @@ Recommended: <your recommended answer, and the evidence for it>
 **Answer each question by number, or reply yes to accept every recommendation.**
 ```
 
-Word each question so that "yes" accepts the recommendation; a bare "yes" to a round accepts every recommendation in it. Each round's answers settle decisions and open the ones that hung off them: recompute the frontier, look up any new facts, decide any new trivial nodes, then ask the next round, up to three rounds in all. A question left unanswered rejoins the frontier and is ranked with the rest.
+In the text form, word each question so that "yes" accepts the recommendation; a bare "yes" to a round accepts every recommendation in it. Apart from "your call" (below), any answer the user gives, accepting the recommendation (yes in the text form, the Recommended option in the dialog) or choosing another option, settles the decisions it names as the user's answers. Each round's answers settle decisions and open the ones that hung off them: recompute the frontier, look up any new facts, decide any new trivial nodes, then ask the next round, up to three rounds in all. A question left unanswered rejoins the frontier and is ranked with the rest.
 
 The interview ends when the frontier is empty, or after the closing block below. Do not fill an open decision with invented content; a made-up constraint steers the reader as firmly as a real one.
 
