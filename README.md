@@ -6,7 +6,7 @@ Skills live in `skills/`, agents in `agents/`, hooks modules in `hooks/`, and te
 
 ## Sharpen prompt
 
-`/jacoelho:sharpen-prompt [--goal] [--consultant] <prompt>` turns an unclear prompt into one ready to copy. It maps the decisions the prompt leaves open, looks up the facts in the repository, decides the trivial ones and records them as assumptions, and asks you about the rest in rounds until none is open. It never carries out the prompt.
+`/jacoelho:sharpen-prompt [--goal] [--consultant] <prompt>` turns an unclear prompt into one ready to copy. It maps the decisions the prompt leaves open, looks up the facts in the repository, decides the trivial ones and records them as assumptions, and asks you about the rest in up to three rounds of at most four questions, then lists what it will assume for anything left. It never carries out the prompt.
 
 - `--goal` writes a [`/goal`](https://code.claude.com/docs/en/goal) command whose condition states the check that shows it is met, a fallback minimum for open-ended work, the stop conditions and a turn bound.
 - `--consultant` has `jacoelho:consultant` check the decision tree before the first round and the finished prompt before output.
