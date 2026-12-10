@@ -43,16 +43,20 @@ Everything else is the user's decision. A never-trivial node stays the user's wh
 
 ## 4. Interview in rounds
 
-Work the remaining tree in rounds. The **frontier** is every open decision whose prerequisites are settled: the questions you can ask now without guessing at answers you have not heard. Ask at most four questions a round, then wait. Pick first the decisions step 3 calls never trivial (ambition, what may change, publishing, approval), then the rest. Within each group, prefer those with the most open decisions hanging off them, since their answers close whole branches; among equals, the costliest to get wrong. The rest of the frontier waits for the next round, by when an answer may have settled it. A question whose answer depends on another question still open in this round belongs to a later round.
+Work the remaining tree in rounds. The **frontier** is every open decision whose prerequisites are settled: the questions you can ask now without guessing at answers you have not heard. Ask at most four questions a round, then wait. A question whose answer depends on another question still open in this round belongs to a later round.
+
+A question may also be a **pivot**: one proposal that bundles two or three frontier decisions, none of them never trivial, and names each with the option it proposes, such as "Treat this as a quick fix: patch the failing path and skip the refactor?" Its Alternatives line gives the alternatives per decision, not per combination. A yes settles exactly the decisions it names, as the user's answers; any other answer settles what the user states, and the rest stay on the frontier. Nothing is inferred from a pivot.
+
+Pick first the decisions step 3 calls never trivial (ambition, what may change, publishing, approval), each asked on its own, then the rest. Within each group, prefer the question whose plausible answers close the most open decisions on average: count, for each answer, the branches under the options it rules out and the decisions it settles, each once. Rank a pivot by its yes case, since any other answer leaves its decisions where they were. Break ties by the higher cost of getting it wrong. The rest of the frontier waits for the next round, by when an answer may have settled it.
 
 ```
-❓ **Q1** - **<title>**: <one proposal, phrased as your recommendation, such as "Limit the review to internal/billing?"> Alternatives: <each other option and what it would mean for the work>
+**Q1. <title>**: <one proposal, phrased as your recommendation, such as "Limit the review to internal/billing?"> Alternatives: <each other option and what it would mean for the work>
 
-➡️ <your recommended answer, and the evidence for it>
+Recommended: <your recommended answer, and the evidence for it>
 
 ---
 
-❓ **Q2** - ...
+**Q2. ...**
 
 **Answer each question by number, or reply yes to accept every recommendation.**
 ```
