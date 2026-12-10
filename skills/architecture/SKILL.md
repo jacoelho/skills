@@ -280,7 +280,7 @@ When no `open` finding remains:
 
 - `jacoelho:consultant`, once per finding, when its disposition or fix design
   stays uncertain after reading the code.
-- `jacoelho:critic`, once on the final diff, when its description calls for one,
+- `jacoelho:critic`, once on the final diff, when the critic's description calls for one,
   as it does for a significant refactor. Resolve material
   findings, then rerun the verification commands.
 
