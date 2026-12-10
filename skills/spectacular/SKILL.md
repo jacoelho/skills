@@ -1,6 +1,6 @@
 ---
 name: spectacular
-description: Finds the behavioural decisions that software requirements leave open, asks the decision owner about the ones that need them, builds the rest on recorded assumptions, lists those assumptions for the owner to review when the work is done, and keeps every decision under specs/. Use before building from a brief, spec, ticket or change request that leaves behaviour unstated, when asked to clarify, grill or pin down requirements, when the user asks what should happen in a specific case or debates two behaviours, and when a change alters a behaviour that specs/ records. Not for general plan or design critique, or for mechanical changes that alter no behaviour.
+description: Finds the behavioural decisions that software requirements leave open, asks the decision owner about the ones that need them, builds the rest on recorded assumptions, lists those assumptions for the owner to review when the work is done, and keeps every decision under specs/. Use before building from a brief, spec, ticket or change request that leaves behaviour unstated, when asked to clarify, grill or pin down requirements, when the user asks what should happen in a specific case or debates two behaviours, and when a change alters a behaviour that specs/ records. Not for general plan or design critique, for mechanical changes that alter no behaviour, or when the result wanted is a prompt or agent brief to hand to another session (use jacoelho:sharpen-prompt).
 argument-hint: "[requirements | change]"
 ---
 
