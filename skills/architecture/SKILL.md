@@ -164,7 +164,7 @@ that nothing runs guards nothing.
 
 ## Report
 
-1. **Assessment:** three to five sentences: design properties any fix must
+1. **Assessment:** a short paragraph: design properties any fix must
    preserve, the dominant weaknesses, the main source of coupling or complexity,
    when reviewing a change, whether it improves or worsens maintainability, and
    the inspected boundaries' shape from the requirement map (uncoupled,
