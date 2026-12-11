@@ -280,9 +280,8 @@ When no `open` finding remains:
 
 - `jacoelho:consultant`, once per finding, when its disposition or fix design
   stays uncertain after reading the code.
-- `jacoelho:critic`, once on the final diff, when the critic's description
-  calls for one, as it does for a significant refactor. Resolve material
-  findings, then rerun the verification commands.
+- `jacoelho:consultant`, once on the final diff before stopping, as a done
+  check. Resolve material findings, then rerun the verification commands.
 
 Do not ask whether to continue while an `open` finding remains.
 
@@ -291,4 +290,4 @@ Do not ask whether to continue while an `open` finding remains.
 The branch and worktree; per `fixed` finding, its commit and acceptance check;
 `pending` findings with the owner's question and options; `blocked` and
 `rejected` findings with their reasons; `deferred` findings; the verification and
-critic outcomes.
+consultant outcomes.
