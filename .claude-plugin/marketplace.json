@@ -5,7 +5,7 @@
     {
       "name": "jacoelho",
       "source": "./",
-      "description": "Personal skills, subagents and context-handoff and comment-policy hooks: Go API design and performance, optimisation campaigns, testing, specs, prompt sharpening, architecture review, technical writing."
+      "description": "Personal skills, subagents and context-handoff and comment-policy hooks: Go API design, performance and modern idioms, Rust review and performance, terminal UIs (Bubble Tea, Ratatui), Godot, optimisation campaigns, testing, specs, prompt sharpening, architecture review, technical writing."
     }
   ]
 }
