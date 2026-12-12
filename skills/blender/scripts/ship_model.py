@@ -14,7 +14,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from asset_parts import is_part, matches, unit_errors, visible_geometry  # noqa: E402  blender --python does not put the script's folder on sys.path
+from asset_parts import is_part, matches, unit_errors, visible_geometry  # noqa: E402  # blender --python does not put the script's folder on sys.path
 
 
 def parse_args():
