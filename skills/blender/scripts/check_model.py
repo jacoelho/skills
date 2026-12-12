@@ -17,7 +17,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from asset_parts import is_part, is_proxy, matches, visible_geometry  # noqa: E402  blender --python does not put the script's folder on sys.path
+from asset_parts import is_part, is_proxy, matches, visible_geometry  # noqa: E402  # blender --python does not put the script's folder on sys.path
 
 MAX_TRIANGLE_PAIRS = 2_000_000
 MAX_EDGE_CROSSINGS = 16

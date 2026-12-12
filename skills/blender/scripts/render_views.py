@@ -19,7 +19,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from asset_parts import is_part, is_proxy, visible_geometry  # noqa: E402  blender --python does not put the script's folder on sys.path
+from asset_parts import is_part, is_proxy, visible_geometry  # noqa: E402  # blender --python does not put the script's folder on sys.path
 VIEWS = (
     ("top", Vector((0, 0, 1)), "ORTHO"),
     ("front", Vector((0, -1, 0)), "ORTHO"),
