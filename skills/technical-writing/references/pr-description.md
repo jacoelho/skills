@@ -14,7 +14,7 @@ Read the actual diff, not just the commit messages or the author's summary. Use 
 4. What are the risks, limitations and follow-ups the reviewer should know about?
 5. Where should the reviewer look hardest, when that isn't obvious?
 
-Keep it proportionate. A one-line fix can take two sentences. Omit sections with nothing to say. Don't write "N/A" unless the template requires it.
+Keep it proportionate. A one-line fix can take two sentences. Answer most questions in a sentence or two. Omit sections with nothing to say. Don't write "N/A" unless the template requires it.
 
 Give each paragraph one change, and open it with what changes for the reviewer or user before the mechanism. Explain a new or renamed term before using it. A large PR gets more paragraphs, not denser ones.
 

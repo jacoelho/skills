@@ -33,7 +33,7 @@ When the material leaves the main point or audience unclear, say so rather than 
 
 ## Voice
 
-When the user asks for a named voice, load that voice skill, such as `jacoelho:voice-practitioner`. If it is unavailable, say so in the findings and continue without it. The contract in `SKILL.md` and this profile outrank any voice. A voice may override the sentence rules, including the sentence-length limit, and the ban on rhetorical questions in the organisation reference. It may also override Vale's sentence-length, semicolon and sentence-average alerts. The layering rule for paragraphs still applies.
+When the user asks for a named voice, load that voice skill, such as `jacoelho:voice-practitioner`. If it is unavailable, say so in the findings and continue without it. The contract in `SKILL.md` and this profile outrank any voice. A voice may override the sentence rules, including the sentence-length limit, and the ban on rhetorical questions in the organisation reference. It may also override the paragraph-length limit and Vale's sentence-length, semicolon, sentence-average and long-paragraph alerts. The layering rule for paragraphs still applies.
 
 Follow supplied samples for cadence, vocabulary, directness and level of explanation. Do not borrow their facts, anecdotes or unusual phrases, and do not let voice strengthen a claim. Without samples, write natural, precise prose and invent no persona.
 

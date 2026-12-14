@@ -12,7 +12,7 @@ Read the diff being committed, not a summary of it. Use the linked issue, review
 2. Why was the change needed? The diff can't say.
 3. What breaks for a caller or operator: removed options, changed defaults, changed output, migrations?
 
-Keep it proportionate. A change the title describes completely needs no body. Say what happened before when the difference is not obvious.
+Keep it proportionate. A change the title describes completely needs no body. Most bodies need one to three short paragraphs. Say what happened before when the difference is not obvious.
 
 ## Title
 
