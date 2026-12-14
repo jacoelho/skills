@@ -11,6 +11,10 @@ Skills live in `skills/`, agents in `agents/`, hooks modules in `hooks/`, and te
 - `--goal` writes a [`/goal`](https://code.claude.com/docs/en/goal) command whose condition states the check that shows it is met, a fallback minimum for open-ended work, the stop conditions and a turn bound.
 - `--consultant` has `jacoelho:consultant` check the decision tree before the first round and the finished prompt before output.
 
+## Reframe
+
+`/jacoelho:reframe <rough description>` turns a description written in everyday words into a prompt that uses the expert terms for it. For each vague phrase it finds the term the repository uses, the established term in the field, or a more precise one from a neighbouring field, and shows them in a glossary with each term's meaning, source and nearest near-miss. It asks about phrases whose candidate terms would send the work in different directions, or whose only precise term commits to more than you said, then rewrites the prompt with the terms, defining uncommon ones, and adds no requirements, scope or steps. It never carries out the prompt; for a missing goal, scope or done condition it points to `/jacoelho:sharpen-prompt`.
+
 ## Context handoff
 
 `hooks/handoff/` writes a handoff of a long chat so the work can continue in a fresh context instead of a compacted one. The model that writes it is a fork of the main thread: it sees the whole conversation and reads it from the prompt cache. It re-sends the last request, so it does not see the final assistant reply.
