@@ -6,9 +6,9 @@ Skills live in `skills/`, agents in `agents/`, hooks modules in `hooks/`, and te
 
 ## Sharpen prompt
 
-`/jacoelho:sharpen-prompt [--goal] [--consultant] <prompt>` turns an unclear prompt into one ready to copy. It maps the decisions the prompt leaves open, looks up the facts in the repository, decides the trivial ones and records them as assumptions, and asks you about the rest in up to three rounds of at most four questions, then lists what it will assume for anything left. It never carries out the prompt.
+`/jacoelho:sharpen-prompt [--goal] [--consultant] <prompt>` turns an unclear prompt into one ready to copy. It maps the decisions the prompt leaves open, looks up the facts in the repository, decides any choice that is cheap to revert, other than outcome preferences such as scope, ambition and product choices, and records it as an assumption, and asks you about the rest in up to three rounds of at most four questions, then lists what it will assume for anything left. It makes the task deeper, not bigger: it asks what a top practitioner would do, the raw material they would start from, the methods and tools they would use, and what besides you or the agent would show the result is right, and writes those into the prompt. Choices an experiment can settle become prototypes the agent runs before recommending one; product and preference choices stay yours. It never carries out the prompt.
 
-- `--goal` writes a [`/goal`](https://code.claude.com/docs/en/goal) command whose condition states the check that shows it is met, a fallback minimum for open-ended work, the stop conditions and a turn bound.
+- `--goal` writes a [`/goal`](https://code.claude.com/docs/en/goal) command that points to a brief file under `.briefs/`, kept out of commits through the repository's local git exclude file, holding the context, scope, approach and assumptions; the condition itself states the check that shows it is met, a fallback minimum for open-ended work, the stop conditions and a turn bound.
 - `--consultant` has `jacoelho:consultant` check the decision tree before the first round and the finished prompt before output.
 
 ## Reframe
