@@ -52,7 +52,7 @@ These rules flag phrasing that makes PR descriptions, issues and articles read a
 
 ## Readability rules
 
-These `Clarity` rules back the sentence rules in `references/organisation.md`. They flag dense prose regardless of who wrote it. All are suggestions.
+These `Clarity` rules back the sentence and paragraph rules in `references/organisation.md`. They flag dense prose regardless of who wrote it. All are suggestions.
 
 | Rule | Flags | Deliberately not flagged |
 | --- | --- | --- |
@@ -60,6 +60,6 @@ These `Clarity` rules back the sentence rules in `references/organisation.md`. T
 | `Clarity.SentenceAverage` | A document whose sentences average over 22 words | Single long sentences, which `LongSentence` owns |
 | `Clarity.Semicolon` | A semicolon in a prose sentence | Code spans, fenced code, tables |
 | `Clarity.AmbiguousReference` | "This" or "These" as a bare subject before a common verb: "This catches…" | "This check catches…"; "It is safe to…" (an expletive "it", not a reference) |
-| `Clarity.LongParagraph` | A paragraph over 200 tokens | Tables, headings, the first paragraph of a list item |
+| `Clarity.LongParagraph` | A paragraph over 100 tokens. The drafting limit is about 80 words and four sentences. The alert fires about 20 words past it, on clear excess rather than every borderline paragraph. Only the reader pass checks the four-sentence limit. Vale does not count words inside code spans. | Tables, headings, the first paragraph of a list item |
 
 Rejected for readability: bans on passive voice, perfect tenses and "-ing" forms, and American spelling. They come from Simplified Technical English, which targets non-native readers of maintenance manuals, and they make developer prose stilted. The organisation rules limit passive voice instead.

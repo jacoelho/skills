@@ -38,7 +38,8 @@ Accept a finding only when it identifies a defect in this text.
 - Treat a long-sentence or semicolon alert as a split unless the sentence carries one idea that splitting would distort, such as a quoted identifier or one inseparable condition. Split by the sentence rules in [organisation rules](organisation.md): the condition goes first, or the second sentence repeats the subject.
 - Treat a high sentence average as a cue to recheck the draft against the sentence-length limit in the organisation rules, starting with the paragraphs that introduce the most new terms.
 - Treat an ambiguous-reference alert as a fix when the previous sentence has more than one candidate noun. Name the noun.
-- Treat a long-paragraph alert as a cue to look for a turn in the argument. Break there. If there is none, leave the paragraph whole.
+- Treat a long-paragraph alert as a fix unless the paragraph is mostly a quotation or other text that splitting would distort. Cut what the Remove rule covers first, then break where the argument turns or takes its next step, as the paragraph rules in the organisation rules describe.
+- On the Improve route, report long-sentence, sentence-average and long-paragraph alerts as findings instead of editing.
 - Keep deliberate repetition, precise terms and useful qualifications.
 - Never change meaning, certainty, normative words such as `must` or `should`, quotations or exact identifiers to clear an alert.
 - Never invent a target or mechanism to clear `Requirements.VagueRequirement` or `Clarity.UnsupportedQuality`. Report the gap or cut the adjective.
