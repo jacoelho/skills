@@ -13,9 +13,11 @@
 
 ## Review before opening
 
-- When asked to open a PR, review the branch first, so the human reviewer does not spend a round on defects a review would catch. Run `/code-review` on the diff against the base branch, then:
-  1. Classify each finding. Low severity means the finding cannot change behaviour, a contract, or data: naming, style, minor cleanup. Every other finding is material.
-  2. Fix material findings whose fix is clear, and cheap low-severity ones in the same pass. Send `jacoelho:consultant` only the material findings you plan to reject or whose handling is uncertain, with the planned handling of each, because a rejected material finding is the one judgement nothing else checks. This is a standing exception to the consult-once rule in `CLAUDE.md`.
-  3. If step 2 changed code, run `/code-review` once more on the new head and repeat. Judge every finding afresh, including those rejected earlier.
+- When asked to open a PR, review the branch first, so the human reviewer does not spend a round on defects a review would catch. Skip any `/simplify` run in this section when every file in its scope is documentation (`*.md`, `*.mdx`, `*.rst`, `*.txt`).
+  1. Run `/simplify`, naming the diff against the base branch as its scope in its arguments, so the review judges the cleaned-up code. Fold its changes into the branch's commits with a fixup or amend, so each commit still matches the PR description.
+  2. Run `/code-review medium --include-nits` on the diff against the base branch.
+  3. Classify each finding. Low severity means the finding cannot change behaviour, a contract, or data: naming, style, minor cleanup. Every other finding is material.
+  4. Fix material findings whose fix is clear, and cheap low-severity ones in the same pass. Send `jacoelho:consultant` only the material findings you plan to reject or whose handling is uncertain, with the planned handling of each, because a rejected material finding is the one judgement nothing else checks. This is a standing exception to the consult-once rule in `CLAUDE.md`. Then, unless this is the third round, run `/simplify` on the fixes, because nothing would review its changes after the last round. Fold the changes into the branch's commits as in step 1.
+  5. If step 4 changed code, run step 2 again on the new head and repeat from step 3. Judge every finding afresh, including those rejected earlier.
 - Stop after three review rounds. A material finding still open then, or one that returns after two fixes, follows the second-failed-fix rule in `CLAUDE.md`; the PR stays unopened until it is resolved.
 - Then open the PR, and report the remaining low-severity findings in the conversation.
