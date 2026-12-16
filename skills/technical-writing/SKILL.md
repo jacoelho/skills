@@ -1,6 +1,6 @@
 ---
 name: technical-writing
-description: Write, improve, reorganise, review or lint READMEs, guides, tutorials, runbooks, articles, blog posts, PR descriptions and commit messages, from notes, a diff or existing text. Use when asked to draft, edit or restructure one of these documents, or to check it with Vale. Not for requirements or acceptance criteria, API reference, or settling what software should do (use jacoelho:spectacular).
+description: Write, improve, reorganise, review or lint READMEs, guides, tutorials, runbooks, articles, blog posts, design documents, RFCs, decision records, PR descriptions and commit messages, from notes, a diff or existing text. Use when asked to draft, edit or restructure one of these documents, or to check it with Vale. Not for requirements or acceptance criteria, API reference, or settling what software should do (use jacoelho:spectacular). To co-author a design document with the user through rounds of in-document feedback, use jacoelho:technical-document.
 argument-hint: "[document path | notes | diff]"
 ---
 
@@ -37,6 +37,7 @@ Text about a reader-facing subject is not leakage: a scope statement that helps 
    - [README](references/readme.md)
    - [Guide](references/guide.md)
    - [Article](references/article.md)
+   - [Design document](references/design-doc.md)
    - [PR description](references/pr-description.md)
    - [Commit message](references/commit-message.md)
 
