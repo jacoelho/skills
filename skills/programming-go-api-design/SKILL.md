@@ -1,11 +1,11 @@
 ---
 name: programming-go-api-design
-description: Design, review, or evolve exported or cross-package Go API surfaces from the caller's perspective - package boundaries, exported signatures, constructors, configuration, extension points, errors, ownership, streaming, and compatibility. Use when a change adds or alters what importing packages see; not for internal helpers, implementation simplification (jacoelho:programming-simplicity), formatting, or micro-optimisation.
+description: Design, review or evolve Go APIs that other packages depend on, including package boundaries, exported signatures, constructors, options, interfaces, errors, ownership, streaming, compatibility, and the JSON encoding of exported types. Use when a change adds or alters an exported identifier or a serialised type, or when judging whether a change breaks callers. Not for internal helpers, simplification (jacoelho:programming-simplicity) or speed (jacoelho:programming-go-performance).
 ---
 
 # Go API Design
 
-Applies to exported and cross-package surfaces, for a new API, a review of an existing one, or a change to one. Scale the work to the surface: a small addition needs one caller example, a short contract and a focused check.
+Applies to exported and cross-package surfaces, and to the JSON encoding of exported types, for a new API, a review of an existing one, or a change to one. Scale the work to the surface: a small addition needs one caller example, a short contract and a focused check.
 
 Challenge a proposed API with evidence, including one the user proposed. "No API change justified" is a valid outcome. A review changes no repository files unless changes are requested; put its probes in a scratch copy.
 
@@ -32,6 +32,7 @@ Challenge a proposed API with evidence, including one the user proposed. "No API
 - **Entry points:** do the bytes, reader and reusable forms agree on the same input, apart from documented differences?
 - **Ownership:** keep a result, then advance or reset its producer. Derive two values from one base that has spare slice capacity, change one, and check the other.
 - **Caller mistakes:** what happens after a skipped final error check, a missed close, a reused builder or an early exit from iteration? Prefer a signature that prevents the mistake, then a runtime check, then documentation.
+- **Wire format:** for any change to a serialised type, its tags, its marshalers or the JSON package, compare the encoded bytes of zero, nil, empty and populated values before and after, and decode output written by the old code with the new. Moving to `encoding/json/v2` changes output: nil slices and maps become `[]` and `{}`, byte arrays become base64, HTML characters are not escaped, map order varies without `json.Deterministic(true)`, and `omitempty` keeps zero numbers and `false` (`omitzero` drops them). Decoding matches names case-sensitively and rejects duplicate names and invalid UTF-8. `time.Duration` is an error without a custom marshaler or v1's `FormatDurationAsNano(true)`. Where clients depend on the current behaviour, stay on v1 or pass v1's `DefaultOptionsV1()` to v2.
 - **Compatibility:** compile existing caller code unchanged, including function values, interface satisfaction, struct literals, embedding and comparisons. Adding a variadic parameter keeps calls compiling but breaks assignment to a function type. Check changed defaults, ordering, error identity and nil versus empty separately, because the compiler cannot.
 
 ## Report
