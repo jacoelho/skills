@@ -5,202 +5,37 @@ description: Design, review, or evolve exported or cross-package Go API surfaces
 
 # Go API Design
 
-Design APIs that make ordinary tasks straightforward, important guarantees explicit,
-and composed uses as predictable as isolated uses. Minimise the concepts and
-obligations callers must learn, without concealing necessary semantics.
+Applies to exported and cross-package surfaces, for a new API, a review of an existing one, or a change to one. Scale the work to the surface: a small addition needs one caller example, a short contract and a focused check.
 
-This is a **design skill first**, with the same criteria available for review.
-It applies to exported and cross-package surfaces: reusable libraries, internal
-package APIs consumed by other packages, and component contracts. Do not impose a
-public-library process on every local helper.
+Challenge a proposed API with evidence, including one the user proposed. "No API change justified" is a valid outcome. A review changes no repository files unless changes are requested; put its probes in a scratch copy.
 
-## Modes and authority
+## Design
 
-- **Design:** create or change an API before or during implementation. This is the
-  default for a proposed capability or an unfinished design.
-- **Review:** assess an existing API against actual caller tasks and contracts.
-- **Evolve:** design a change with explicit compatibility and migration obligations.
+1. **Establish the constraints.** Read the callers, tests and `go.mod`. Use only APIs available in the module's Go version, and do not raise that version, add dependencies or install a toolchain to make an example compile. For an existing API, separate behaviour that is promised from behaviour that is accidental or unknown, and state which compatibility must hold.
+2. **Write the callers before the internals.** From an importing package, write the ordinary task, one composition or extension, and one failure or lifecycle path. Include imports, error handling, cleanup and conversions, so the example shows the API's full cost.
+3. **Choose the smallest boundary that serves those callers.** Where there is a real trade-off, compare the candidates on the same caller examples, and include keeping the current API when changing one. Defer what can be added later without breaking callers.
+4. **Write the contract as doc comments.** Settle what applies, and state what is deliberately unspecified:
+   - zero, nil and empty values, defaults, and whether an explicit zero differs from unset
+   - ownership, aliasing and how long results stay valid, choosing between owned results, borrowed views, caller-supplied storage and explicit cloning
+   - state after a failure, partial output, and which errors callers can inspect
+   - who closes resources, what cancellation can stop, and which calls may run concurrently
 
-Challenge every proposal with concrete evidence, including the user's; do not approve an
-API because it is familiar or suggested, and do not churn a design that holds up.
-Designing does not authorise an unrelated repository rewrite. An implementation
-request already authorises the necessary design work: do not add an approval stage.
+   A long explanation of exceptions is a sign to change the design.
+5. **Probe the design** with the checks below that match its risks, and revise it where one fails.
+6. **Compile the caller examples** from an external test package. A stub proves the shape, not the behaviour, so turn the contract into tests once the implementation exists. When cost decides between designs, measure it with `jacoelho:programming-go-performance`.
 
-Treat correctness, safety, required compatibility, and explicit resource budgets as
-constraints. Among feasible designs, prefer the least total complexity across the
-library, caller code, documentation, and future maintenance. Consider API-imposed
-performance costs now; do not claim measured speed or allocations without evidence.
+## Probes
 
-## Read selectively
+- **Composition:** does a policy set on the outer call, such as strict validation or a work limit, still hold inside a custom handler or nested call? Copying a budget into each nested call resets it.
+- **Configuration:** which setting wins between defaults, caller options and nested overrides? Run a sibling call afterwards to show that an override did not leak.
+- **Completion:** does the call consume the whole input or one item? Try trailing data, a second value and truncated input. On a stream that stays open, EOF may never arrive.
+- **Entry points:** do the bytes, reader and reusable forms agree on the same input, apart from documented differences?
+- **Ownership:** keep a result, then advance or reset its producer. Derive two values from one base that has spare slice capacity, change one, and check the other.
+- **Caller mistakes:** what happens after a skipped final error check, a missed close, a reused builder or an early exit from iteration? Prefer a signature that prevents the mistake, then a runtime check, then documentation.
+- **Compatibility:** compile existing caller code unchanged, including function values, interface satisfaction, struct literals, embedding and comparisons. Adding a variadic parameter keeps calls compiling but breaks assignment to a function type. Check changed defaults, ordering, error identity and nil versus empty separately, because the compiler cannot.
 
-Start with this file. Load only what the task needs:
+## Report
 
-- [Design criteria](references/design-criteria.md): detailed questions and trade-offs.
-- [Contract probes](references/contract-probes.md): ways to challenge a proposed API.
-- [JSON design lessons](references/json-design-lessons.md): evidence and limits of the analogy.
-- [Sources](references/sources.md): primary references and provenance.
-- [Design record](assets/design-record.md): output template, not mandatory paperwork.
-- [Worked example](references/worked-example.md): design reasoning with explicit contracts.
+Lead with the decision and the caller example. Then give the signatures with their contracts, the rejected alternative when one mattered, the compatibility effect, the commands run with their results, and what remains unverified.
 
-For a small helper, one caller example, a short contract, and a focused check may be
-enough. For a public or widely reused boundary, use the workflow below. Do not
-create documents, diagrams, or alternative APIs merely to fill a template.
-
-## Workflow
-
-### 1. Establish the task and constraints
-
-Read the relevant package, callers, tests, examples, `go.mod`, workspace and build
-configuration, and repository guidance before proposing changes. Distinguish the
-module's required Go version, the installed toolchain, and any experiments.
-Do not assume a proposal is an available or stable API.
-
-Identify the caller, their data, the operation, failure policy, expected scale,
-resource ownership, and what they should not need to know. Record hard project
-constraints such as no reflection, allocation targets, supported platforms, or
-preserved names. Do not silently universalise those constraints to other projects.
-
-In an existing repository, identify the compatibility baseline and whether current
-behaviour is promised, accidental, or unknown. Use compiler or semantic-tool facts
-for language questions; distinguish them from design judgement.
-
-### 2. Write callers before internals
-
-Write realistic usage from an importing package, without access to unexported
-helpers. Cover the ordinary task, one important composition or extension, and one
-failure or lifecycle path. Add reuse, streaming, cancellation, or foreign-type
-examples only when relevant. Use actual domain data rather than empty toy calls.
-
-Include imports, error handling, cleanup, and any required conversions. Do not hide
-the proposed API's cost inside an unexplained helper or discard errors to make the
-example look attractive. Include setup amortisation for repeated-use workloads.
-
-For each call, ask: what must the caller know, choose, convert, retain, or remember?
-Identify which obligations are necessary and which are imposed by the design.
-
-### 3. Choose the smallest coherent boundary
-
-Start with concrete operations and concepts, not a framework, interface hierarchy,
-configuration system, or generic constraint vocabulary.
-
-Keep a lower layer public only when independent callers have a real use for it.
-Separate mechanism from policy when that permits useful independent operation,
-not just to increase the number of packages. A convenient entry point may delegate
-to a reusable primitive; callers should not have to reconstruct that primitive.
-
-Where there is a genuine trade-off, compare two or three plausible designs using
-the **same caller scenarios and guarantees**. In an evolution task include keeping
-the current API. Compare conceptual burden, misuse risks, composition, implementation
-costs, and compatibility. Select one and explain the decisive reason. Do not require
-multiple candidates for an obvious small change.
-
-### 4. Write contracts before polishing names
-
-For relevant operations, settle:
-
-- Inputs, output meaning, units, valid states, zero/nil/empty behaviour, and defaults.
-- Ownership, aliasing, mutation, result lifetime, copying, and reuse/reset rules.
-- Failure detection, partial output or mutation, machine-readable error properties,
-  and whether another call is valid after failure.
-- Configuration scope and precedence; callback obligations; resource closure,
-  cancellation, concurrency, and completion behaviour when applicable.
-
-State what is unspecified deliberately. Do not invent guarantees for convenience.
-Write the intended doc comments now: long explanations of arbitrary exceptions are
-a signal to reconsider the design, not a reason to omit the explanation.
-
-### 5. Test composition and ordinary mistakes
-
-Apply the relevant probes in [contract-probes.md](references/contract-probes.md).
-Prioritise semantic continuity across adapters, nested calls, custom handlers, and
-reuse. Configuration availability is not the same as enforced policy: a callback
-can bypass a facility unless the contract or mechanism prevents that bypass.
-
-Examine natural caller mistakes: a retained borrowed buffer, a copied mutable value,
-an omitted final error check, a reused builder, a forgotten close, or a false/zero
-option that cannot override a default. Identify whether prevention belongs in the
-type/signature, runtime validation, or documentation. Prefer prevention when the
-extra design cost is justified; not every invalid state needs its own type.
-
-Test whole-input operations separately from operations that consume one item in a
-stream. Do not infer bounded memory, cancellation, or atomic output from an
-`io.Reader`/`io.Writer` parameter.
-
-### 6. Inspect the API as a caller will see it
-
-Read package-qualified names, signatures, doc comments, and examples together.
-Keep vocabulary, parameter roles, defaults, and failure handling consistent across
-related operations. Explain intentional asymmetry. Do not generate every possible
-operation/representation combination just to complete a matrix.
-
-Keep new interfaces tied to actual substitution or extension needs. Use type parameters
-when they preserve a useful type relationship or remove genuinely repeated work;
-do not introduce them solely for hypothetical speed. Demonstrate inference and
-foreign-type usage when generics are part of the public API.
-
-A zero value, options struct, functional options, builder, iterator, callback,
-concrete return type, or interface is a choice to justify, not a scoring category.
-Do not add `context.Context` to a pure operation as decoration, or remove it from
-an operation that must propagate request cancellation or deadlines.
-
-### 7. Verify what can be verified now
-
-Compile external-package caller examples against the candidate API, using a small
-isolated prototype when necessary and authorised. A stub can establish shape and
-type compatibility, not behaviour. Label these results separately.
-
-After implementation, run focused contract tests and existing regressions. Where
-relevant, exercise aliases, nested options, error identity, early termination,
-cleanup, compatibility uses, and concurrency. An executable example validates only
-its assertions. A compile-only check does not establish semantics; a race-detector
-pass does not prove every concurrent execution safe.
-
-Use the actual available Go version and record commands and results. Do not claim
-`gopls`, tests, benchmarks, source inspection, or separate agents were used unless
-they were. Never install a toolchain, update dependencies, or change build policy
-silently just to make the design compile.
-
-Separate structural cost claims from measurements. If optimisation decides between
-otherwise suitable APIs, specify a representative benchmark and measure it with the
-`jacoelho:programming-go-performance` skill. Do not claim a measurement that did
-not occur.
-
-### 8. Challenge and deliver the design
-
-Ask what the strongest objection is to the chosen API. Attempt one realistic
-counterexample and one simplification. Revise when the evidence warrants it; stop
-when further changes are merely preference or speculative extension.
-
-Lead the deliverable with the decision and example caller code. Include:
-
-- The proposed API or API delta, with its behavioural and ownership contracts.
-- Decisive trade-offs, including a rejected alternative when one mattered.
-- Source locations, commands and results, and unverified assumptions.
-- Compatibility and migration implications, and what may be deferred.
-- Implementation and test obligations, including any benchmark specification.
-
-A small task may need only a few paragraphs; review findings use the format below.
-Do not claim a handful of examples proves the whole design. Mark
-what must be settled now versus what can be added compatibly later. When
-implementation is authorised, carry these contracts into tests and check for design
-drift during implementation.
-
-## Review findings
-
-For an existing API, every substantive finding needs:
-
-1. The affected symbol and source location, or a clearly labelled proposed signature.
-2. A concrete caller scenario and observed behaviour or a demonstrated ambiguity.
-3. The violated requirement/contract or unnecessary caller burden.
-4. The smallest plausible correction, with trade-offs and compatibility impact.
-5. A verification method and an evidence label.
-
-Use **observed**, **compiler-verified**, **test-verified**, **documented**,
-**inferred**, or **unverified** accurately. Missing documentation establishes a
-contract gap, not an invented runtime defect. A taste preference is not a bug.
-Prioritise by caller impact rather than the number of checklist deviations.
-
-An outcome of **no API change justified** is valid. Do not manufacture findings.
-
-Do not equate good design with a short exported-symbol count, few lines at the call
-site, elaborate types, many options, or resemblance to a favourite package.
+For a review, give each finding the symbol and location, a concrete caller scenario, the contract it breaks or the burden it adds, the smallest correction, and whether the evidence was compiled, tested, documented or inferred. Missing documentation is a contract gap, not a runtime defect. Order findings by their effect on callers, and leave out matters of taste.
