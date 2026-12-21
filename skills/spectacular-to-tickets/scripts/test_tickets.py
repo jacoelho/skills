@@ -58,12 +58,13 @@ POST /imports with {"url": ...}.
 
 - IMP-1 Missing
 - IMP-2 Wrong: an unreachable host returns 500.
-- IMP-3 Done: imports_test.go TestImportOverOneMegabyteIsRefused
+- IMP-3 Tested: imports_test.go TestImportOverOneMegabyteIsRefused
 """
 
 SKELETON = """# 01: Import a recipe from a URL
 
 Delivers: IMP-1
+Tests: tests/acceptance/01
 
 ## Acceptance
 
@@ -73,6 +74,7 @@ Delivers: IMP-1
 UNREACHABLE = """# 02: Refuse an unreachable host
 
 Delivers: IMP-2
+Tests: tests/acceptance/02
 
 ## Acceptance
 
@@ -80,7 +82,9 @@ Delivers: IMP-2
 """
 
 
-PASSING = "2 tickets, 0 done; 3 entries in scope, 1 recorded Done\n"
+DENY_01 = "deny while building: Edit(/.tickets/01-import-from-url.md) Edit(/tests/acceptance/01/**)\n"
+DENY_02 = "deny while building: Edit(/.tickets/02-unreachable-host.md) Edit(/tests/acceptance/02/**)\n"
+PASSING = "2 tickets, 0 done; 3 entries in scope, 1 recorded Tested\n"
 
 
 class TicketsTest(unittest.TestCase):
@@ -100,7 +104,23 @@ class TicketsTest(unittest.TestCase):
         self.write(".tickets/01-import-from-url.md", SKELETON)
         self.write(".tickets/02-unreachable-host.md", UNREACHABLE)
         self.commit()
+        self.write("tests/acceptance/01/import_test.go", "func TestImport(t *testing.T) {}\n")
+        self.commit()
+        self.lock01 = self.head()
+        self.write("tests/acceptance/02/unreachable_test.go", "func TestUnreachable(t *testing.T) {}\n")
+        self.commit()
         self.planned = self.head()
+
+    def replan(self):
+        plan = {path.name: path.read_text() for path in (self.root / ".tickets").iterdir()}
+        self.git("rm", "-rq", ".tickets")
+        self.git("commit", "-qm", "drop the plan")
+        for name, text in plan.items():
+            self.write(f".tickets/{name}", text)
+
+    def move_tests(self, to):
+        self.edit(".tickets/02-unreachable-host.md", "Tests: tests/acceptance/02", f"Tests: {to}")
+        self.commit()
 
     def reset(self):
         self.git("reset", "-q", "--hard", self.planned)
@@ -224,9 +244,9 @@ class CheckTest(TicketsTest):
         self.assert_problem("IMP-1 was answered with an option and a comment.")
 
     def test_each_entry_in_scope_needs_exactly_one_gap_line_with_its_evidence(self):
-        done = "- IMP-3 Done: imports_test.go TestImportOverOneMegabyteIsRefused"
+        tested = "- IMP-3 Tested: imports_test.go TestImportOverOneMegabyteIsRefused"
         self.cases({
-            "an entry with no line": (done + "\n", "", "IMP-3 has no gap line."),
+            "an entry with no line": (tested + "\n", "", "IMP-3 has no gap line."),
             "a second line": ("- IMP-1 Missing\n", "- IMP-1 Missing\n- IMP-1 Missing\n", "IMP-1 already has a gap line."),
             "an entry outside the named files": ("- IMP-1 Missing\n", "- IMP-1 Missing\n- REC-1 Missing\n",
                                                  "REC-1 is outside the scope the Specs line names."),
@@ -236,7 +256,7 @@ class CheckTest(TicketsTest):
             "a partial entry with nothing missing named": ("- IMP-1 Missing", "- IMP-1 Partial",
                                                            "IMP-1 is Partial with nothing after it."),
             "a status the plan does not know": ("- IMP-1 Missing", "- IMP-1 Unverified", "this is not a gap line."),
-            "a second gaps section": (done, done + "\n\n## Gaps\n\n- REC-1 Missing", "a second '## Gaps' section."),
+            "a second gaps section": (tested, tested + "\n\n## Gaps\n\n- REC-1 Missing", "a second '## Gaps' section."),
         }, lambda old, new, problem: (self.edit(".tickets/PLAN.md", old, new), self.assert_problem(problem)))
 
     def test_the_specs_line_names_spec_files_or_directories_under_specs(self):
@@ -261,33 +281,33 @@ class CheckTest(TicketsTest):
                 self.assertEqual(self.run_tool("check")[:2], (0, PASSING))
                 self.reset()
 
-    def test_a_done_entry_names_a_tracked_test_file_that_defines_the_test(self):
-        done = "- IMP-3 Done: imports_test.go TestImportOverOneMegabyteIsRefused"
+    def test_a_tested_entry_names_a_tracked_test_file_that_defines_the_test(self):
+        tested = "- IMP-3 Tested: imports_test.go TestImportOverOneMegabyteIsRefused"
         def check(new, problem, setup=lambda: None):
             setup()
-            self.edit(".tickets/PLAN.md", done, new)
+            self.edit(".tickets/PLAN.md", tested, new)
             self.assert_problem(problem)
         self.cases({
-            "no test name": ("- IMP-3 Done: imports_test.go", "IMP-3 is Done without a test."),
-            "a file that does not exist": ("- IMP-3 Done: size_test.go TestSize", "names size_test.go, which is not a file."),
-            "a markdown file": ("- IMP-3 Done: specs/imports.md IMP-3", "names specs/imports.md, which is not a test file."),
-            "a name the file holds only as a prefix": ("- IMP-3 Done: imports_test.go TestImportOver",
+            "no test name": ("- IMP-3 Tested: imports_test.go", "IMP-3 is Tested without a test."),
+            "a file that does not exist": ("- IMP-3 Tested: size_test.go TestSize", "names size_test.go, which is not a file."),
+            "a markdown file": ("- IMP-3 Tested: specs/imports.md IMP-3", "names specs/imports.md, which is not a test file."),
+            "a name the file holds only as a prefix": ("- IMP-3 Tested: imports_test.go TestImportOver",
                                                        "names TestImportOver, which imports_test.go does not define."),
-            "a name the file only mentions": ("- IMP-3 Done: imports_test.go TestSize", "names TestSize, which imports_test.go does not define.",
+            "a name the file only mentions": ("- IMP-3 Tested: imports_test.go TestSize", "names TestSize, which imports_test.go does not define.",
                                               lambda: (self.write("imports_test.go", "// TestSize covers sizes\n"), self.commit())),
-            "a file that is not a test": ("- IMP-3 Done: imports.go ImportSize", "names imports.go, which is not a test file.",
+            "a file that is not a test": ("- IMP-3 Tested: imports.go ImportSize", "names imports.go, which is not a test file.",
                                           lambda: (self.write("imports.go", "func ImportSize(n int) {}\n"), self.commit())),
-            "a file whose name only contains the word": ("- IMP-3 Done: inspect.go Inspect", "names inspect.go, which is not a test file.",
+            "a file whose name only contains the word": ("- IMP-3 Tested: inspect.go Inspect", "names inspect.go, which is not a test file.",
                                                          lambda: (self.write("inspect.go", "func Inspect() {}\n"), self.commit())),
-            "a probe": ("- IMP-3 Done: zz_probe_1_test.go TestSize", "names zz_probe_1_test.go, which is a probe.",
+            "a probe": ("- IMP-3 Tested: zz_probe_1_test.go TestSize", "names zz_probe_1_test.go, which is a probe.",
                         lambda: self.write("zz_probe_1_test.go", "func TestSize(t *testing.T) {}\n")),
-            "a file outside the repository": ("- IMP-3 Done: ../size_test.go TestSize",
+            "a file outside the repository": ("- IMP-3 Tested: ../size_test.go TestSize",
                                               "names ../size_test.go, which is outside the repository."),
-            "an untracked file": ("- IMP-3 Done: size_test.go TestSize", "names size_test.go, which git does not track.",
+            "an untracked file": ("- IMP-3 Tested: size_test.go TestSize", "names size_test.go, which git does not track.",
                                   lambda: self.write("size_test.go", "func TestSize(t *testing.T) {}\n")),
         }, check)
 
-    def test_a_done_entry_may_name_a_test_defined_by_a_quoted_title(self):
+    def test_a_tested_entry_may_name_a_test_defined_by_a_quoted_title(self):
         self.write("web/imports.spec.ts", "it('refuses an import over 1 MB', () => {})\n")
         self.commit()
         self.edit(".tickets/PLAN.md", "imports_test.go TestImportOverOneMegabyteIsRefused",
@@ -298,7 +318,7 @@ class CheckTest(TicketsTest):
         self.write("zz_probe_2_test.go", "func TestProbe(t *testing.T) {}\n")
         self.assert_problem("zz_probe_2_test.go:1: a probe is still in the tree.")
 
-    def test_a_done_entry_may_quote_its_file_and_test_in_backticks(self):
+    def test_a_tested_entry_may_quote_its_file_and_test_in_backticks(self):
         self.edit(".tickets/PLAN.md", "imports_test.go TestImportOverOneMegabyteIsRefused",
                   "`imports_test.go` `TestImportOverOneMegabyteIsRefused`")
         self.assertEqual(self.run_tool("check")[0], 0)
@@ -444,7 +464,7 @@ class CheckTest(TicketsTest):
         self.commit()
         self.assertEqual(self.run_tool("check")[:2], (0, PASSING))
         self.edit(".tickets/PLAN.md", "Specs: IMP-1 IMP-2 IMP-3", "Specs: IMP-1 IMP-2 IMP-3 IMP-5")
-        self.edit(".tickets/PLAN.md", "- IMP-3 Done", "- IMP-5 Done: imports_test.go TestImportOverOneMegabyteIsRefused\n- IMP-3 Done")
+        self.edit(".tickets/PLAN.md", "- IMP-3 Tested", "- IMP-5 Tested: imports_test.go TestImportOverOneMegabyteIsRefused\n- IMP-3 Tested")
         self.assert_problem("IMP-5 was answered with an option and a comment.")
 
     def test_a_spectacular_tool_that_crashes_is_a_refusal(self):
@@ -484,11 +504,11 @@ class CheckTest(TicketsTest):
     def test_messages_name_the_specs_directory_in_use(self):
         os.rename(self.root / "specs", self.root / "decisions")
         self.edit(".tickets/PLAN.md", "Specs: specs/imports.md", "Specs: decisions/imports.md")
-        self.edit(".tickets/PLAN.md", "- IMP-3 Done", "- IMP-9 Missing\n- IMP-3 Done")
+        self.edit(".tickets/PLAN.md", "- IMP-3 Tested", "- IMP-9 Missing\n- IMP-3 Tested")
         code, out, _ = self.run_tool("check", "--specs", "decisions")
         self.assertIn("IMP-9 is not an entry under decisions.", out)
 
-    def test_a_done_entry_may_name_a_test_an_annotation_marks_in_a_source_file(self):
+    def test_a_tested_entry_may_name_a_test_an_annotation_marks_in_a_source_file(self):
         self.write("src/imports.rs", "fn import_size() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n"
                    "    fn rejects_large_import() {}\n}\n")
         self.commit()
@@ -523,20 +543,211 @@ class CheckTest(TicketsTest):
         self.assertEqual(self.run_tool("check")[0], 0)
 
 
+class LockTest(TicketsTest):
+    def test_a_ticket_without_a_tests_line_is_a_problem(self):
+        self.replan()
+        self.edit(".tickets/02-unreachable-host.md", "Tests: tests/acceptance/02\n", "")
+        self.commit()
+        self.assert_problem("02-unreachable-host.md:1: the ticket has no 'Tests:' line.")
+
+    def test_a_tests_directory_must_be_one_of_its_own_in_the_repository(self):
+        def check(where, message):
+            self.edit(".tickets/02-unreachable-host.md", "Tests: tests/acceptance/02", f"Tests: {where}")
+            self.assert_problem(message)
+        self.cases({
+            "above the repository": ("..", "'Tests: ..' is not a directory of its own in the repository."),
+            "outside the repository": ("../elsewhere", "'Tests: ../elsewhere' is not a directory of its own in the repository."),
+            "the repository itself": (".", "'Tests: .' overlaps .tickets/."),
+            "inside the plan": (".tickets/tests", "'Tests: .tickets/tests' overlaps .tickets/."),
+            "holding the plan": ("tests/../.tickets/..", "'Tests: .' overlaps .tickets/."),
+            "a glob": ("tests/acceptance/[02]", "'Tests: tests/acceptance/[02]' does not name one directory."),
+            "several directories": ("tests/a tests/b", "'Tests: tests/a tests/b' does not name one directory."),
+            "a file": ("tests/acceptance/02/unreachable_test.go",
+                       "'Tests: tests/acceptance/02/unreachable_test.go' is not a directory of its own in the repository."),
+            "inside the specs": ("specs/acceptance", "'Tests: specs/acceptance' overlaps specs/."),
+            "inside another ticket's": ("tests/acceptance/01/more",
+                                        "'Tests: tests/acceptance/01/more' overlaps tests/acceptance/01/ of 01-import-from-url.md."),
+            "holding another ticket's": ("tests/acceptance",
+                                         "'Tests: tests/acceptance' overlaps tests/acceptance/01/ of 01-import-from-url.md."),
+        }, check)
+
+    def test_the_deny_rule_and_the_lock_name_the_tests_directory_in_one_form(self):
+        self.edit(".tickets/01-import-from-url.md", "Tests: tests/acceptance/01", "Tests: tests/x/../acceptance/01/")
+        self.assertIn("Edit(/tests/acceptance/01/**)", self.run_tool("next")[1])
+
+    def test_a_ticket_marked_done_before_its_tests_were_committed_is_a_problem(self):
+        self.replan()
+        self.commit()
+        self.assertEqual(self.run_tool("check")[:2], (0, PASSING))
+        self.edit(".tickets/PLAN.md", "- [ ] [Import a recipe", "- [x] [Import a recipe")
+        self.assert_problem("the ticket is marked done, but its tests in tests/acceptance/01 were never committed.")
+
+    def test_tests_changed_after_their_lock_are_a_problem_committed_or_not(self):
+        lock = self.planned[:12]
+        changed = f"the tests in tests/acceptance/02 changed after {lock}, which locked them."
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ t.Skip() }")
+        self.assert_problem(changed)
+        self.commit()
+        self.assert_problem(changed)
+        self.reset()
+        self.write("tests/acceptance/02/extra_test.go", "func TestExtra(t *testing.T) {}\n")
+        self.assert_problem(changed)
+        self.reset()
+        self.write("imports.go", "package imports\n")
+        self.commit()
+        self.assertEqual(self.run_tool("check")[0], 0)
+
+    def test_a_commit_whose_dispute_trailer_names_a_line_of_the_ticket_approves_the_change(self):
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ t.Log() }")
+        self.git("commit", "-qam", "Fix the expected status\n\nDispute: 01.1")
+        self.assert_problem("the tests in tests/acceptance/02 changed after")
+        self.git("commit", "-q", "--amend", "-m", "Fix the expected status\n\nDispute: 02.0")
+        self.assert_problem("the tests in tests/acceptance/02 changed after")
+        self.git("commit", "-q", "--amend", "-m", "Fix the expected status\n\nDispute: 02.1, 01.3")
+        self.assertEqual(self.run_tool("check")[0], 0)
+        disputed = self.head()[:12]
+        self.edit("tests/acceptance/02/unreachable_test.go", "t.Log()", "t.Skip()")
+        self.assert_problem(f"the tests in tests/acceptance/02 changed after {disputed}, which holds the last approved dispute.")
+
+    def test_a_change_before_a_dispute_is_not_approved_by_it(self):
+        lock = self.planned[:12]
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ t.Skip() }")
+        self.git("commit", "-qam", "skip")
+        self.write("tests/acceptance/02/other_test.go", "func TestOther(t *testing.T) {}\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "fix\n\nDispute: 02.1")
+        self.assert_problem(f"the tests in tests/acceptance/02 changed after {lock}, which locked them.")
+
+    def test_a_dispute_from_the_approved_state_approves_after_a_restored_change(self):
+        lock = self.planned
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ }")
+        self.git("commit", "-qam", "reformat")
+        self.git("checkout", lock, "--", "tests/acceptance/02")
+        self.git("commit", "-qam", "restore")
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ t.Log() }")
+        self.git("commit", "-qam", "fix\n\nDispute: 02.1")
+        self.assertEqual(self.run_tool("check")[:2], (0, PASSING))
+
+    def test_moving_the_tests_line_back_to_its_locked_tests_passes(self):
+        self.move_tests("tests/acceptance/02b")
+        self.write("tests/acceptance/02b/unreachable_test.go", "func TestUnreachable(t *testing.T) {}\n")
+        self.commit()
+        self.edit(".tickets/02-unreachable-host.md", "Tests: tests/acceptance/02b", "Tests: tests/acceptance/02")
+        self.commit()
+        self.assertEqual(self.run_tool("check")[:2], (0, PASSING))
+
+    def test_a_move_is_reported_when_the_tickets_directory_is_absolute(self):
+        self.move_tests("tests/acceptance/02b")
+        code, out, _ = self.run_tool("check", "--tickets", str(self.root / ".tickets"))
+        self.assertIn("the Tests line no longer names tests/acceptance/02, which holds the ticket's locked tests.", out)
+
+    def test_an_uncommitted_move_of_the_tests_line_is_a_problem(self):
+        self.edit(".tickets/02-unreachable-host.md", "Tests: tests/acceptance/02", "Tests: tests/acceptance/02x")
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ t.Skip() }")
+        self.assert_problem("the Tests line no longer names tests/acceptance/02, which holds the ticket's locked tests.")
+
+    def test_removing_the_tests_line_when_marking_the_ticket_done_is_a_problem(self):
+        self.edit(".tickets/01-import-from-url.md", "Tests: tests/acceptance/01\n", "")
+        self.edit(".tickets/PLAN.md", "- [ ] [Import a recipe", "- [x] [Import a recipe")
+        self.commit()
+        self.assert_problem("the Tests line no longer names tests/acceptance/01, which holds the ticket's locked tests.")
+
+    def test_an_earlier_tests_line_naming_another_tickets_directory_is_not_its_lock(self):
+        self.replan()
+        self.commit()
+        self.move_tests("tests/acceptance/two")
+        self.edit(".tickets/01-import-from-url.md", "Tests: tests/acceptance/01", "Tests: tests/acceptance/02")
+        self.commit()
+        self.write("tests/acceptance/02/other_test.go", "func TestOther(t *testing.T) {}\n")
+        self.commit()
+        self.assertEqual(self.run_tool("check")[:2], (0, PASSING))
+
+    def test_an_earlier_tests_line_outside_the_repository_is_passed_over(self):
+        self.move_tests("../acceptance/02")
+        self.edit(".tickets/02-unreachable-host.md", "Tests: ../acceptance/02", "Tests: tests/acceptance/02")
+        self.commit()
+        self.assertEqual(self.run_tool("check"), (0, PASSING, ""))
+
+    def test_re_adding_the_plan_while_its_tickets_remain_keeps_the_locks(self):
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ t.Skip() }")
+        self.commit()
+        plan = (self.root / ".tickets/PLAN.md").read_text()
+        self.git("rm", "-q", ".tickets/PLAN.md")
+        self.git("commit", "-qm", "drop the plan")
+        self.write(".tickets/PLAN.md", plan)
+        self.commit()
+        self.assert_problem(f"the tests in tests/acceptance/02 changed after {self.planned[:12]}, which locked them.")
+
+    def test_a_finished_ticket_needs_no_tests_line(self):
+        self.replan()
+        self.edit(".tickets/01-import-from-url.md", "Tests: tests/acceptance/01\n", "")
+        self.edit(".tickets/PLAN.md", "- [ ] [Import a recipe", "- [x] [Import a recipe")
+        self.commit()
+        self.assertEqual(self.run_tool("check")[:2], (0, "2 tickets, 1 done; 3 entries in scope, 1 recorded Tested\n"))
+
+    def test_moving_the_tests_line_away_from_committed_tests_is_a_problem(self):
+        self.move_tests("tests/acceptance/02b")
+        self.write("tests/acceptance/02b/unreachable_test.go", "func TestUnreachable(t *testing.T) { t.Skip() }\n")
+        self.commit()
+        code, out, _ = self.run_tool("check")
+        self.assertEqual((code, out), (1, ".tickets/02-unreachable-host.md:4: the Tests line no longer names tests/acceptance/02, "
+                                          "which holds the ticket's locked tests. Fix: name tests/acceptance/02 again: a "
+                                          "locked test changes only through the dispute route.\n"))
+
+    def test_a_tests_line_may_quote_its_directory_in_backticks(self):
+        self.edit(".tickets/02-unreachable-host.md", "Tests: tests/acceptance/02", "Tests: `tests/acceptance/02`")
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ t.Skip() }")
+        self.assert_problem(f"the tests in tests/acceptance/02 changed after {self.planned[:12]}, which locked them.")
+
+    def test_tests_in_the_directory_before_the_plan_are_not_its_lock(self):
+        self.replan()
+        self.write("tests/kept/size_test.go", "func TestSize(t *testing.T) {}\n")
+        self.edit(".tickets/02-unreachable-host.md", "Tests: tests/acceptance/02", "Tests: tests/kept")
+        self.commit()
+        self.write("tests/kept/unreachable_test.go", "func TestUnreachable(t *testing.T) {}\n")
+        self.commit()
+        self.assertEqual(self.run_tool("check")[:2], (0, PASSING))
+
+    def test_a_dispute_trailer_may_end_a_sentence(self):
+        self.edit("tests/acceptance/02/unreachable_test.go", "{}", "{ t.Log() }")
+        self.git("commit", "-qam", "fix\n\nDispute: 02.1.")
+        self.assertEqual(self.run_tool("check")[:2], (0, PASSING))
+
+    def test_a_version_number_in_a_trailer_is_not_a_dispute(self):
+        lock = self.lock01[:12]
+        self.edit("tests/acceptance/01/import_test.go", "{}", "{ t.Log() }")
+        self.git("commit", "-qam", "bump\n\nDispute: go 1.1")
+        self.assert_problem(f"the tests in tests/acceptance/01 changed after {lock}, which locked them.")
+
+    def test_tests_committed_with_other_changes_are_a_problem(self):
+        self.replan()
+        self.edit(".tickets/01-import-from-url.md", "Tests: tests/acceptance/01", "Tests: tests/acceptance/one")
+        self.commit()
+        self.write("tests/acceptance/one/import_test.go", "func TestImport(t *testing.T) {}\n")
+        self.write("imports.go", "package imports\n")
+        self.commit()
+        self.assert_problem(f"{self.head()[:12]}, which locked the tests in tests/acceptance/one, also changed imports.go.")
+
+    def test_a_second_tests_line_is_a_problem(self):
+        self.edit(".tickets/02-unreachable-host.md", "Tests: tests/acceptance/02\n",
+                  "Tests: tests/acceptance/02\n\nTests: cover the timeout path.\n")
+        self.assert_problem("02-unreachable-host.md:6: a second 'Tests:' line.")
+
+
 class NextTest(TicketsTest):
     def test_the_lowest_ticket_not_marked_done_is_next_with_the_commit_its_work_starts_from(self):
         first = "01 Import a recipe from a URL (.tickets/01-import-from-url.md)\n"
-        self.assertEqual(self.run_tool("next")[:2], (0, first + f"pass 2 base commit: {self.code}\n"))
+        self.assertEqual(self.run_tool("next")[:2], (0, first + f"pass 2 base commit: {self.code}\n" + DENY_01))
         self.edit(".tickets/PLAN.md", "- [ ] [Import a recipe", "- [x] [Import a recipe")
         second = "02 Refuse an unreachable host (.tickets/02-unreachable-host.md)\n"
         self.assertEqual(self.run_tool("next")[:2],
-                         (0, second + "pass 2 base commit: none yet: commit .tickets/PLAN.md, then run next again.\n"))
+                         (0, second + "pass 2 base commit: none yet: commit .tickets/PLAN.md, then run next again.\n" + DENY_02))
         self.write("imports.go", "package imports\n")
         self.commit()
         finished = self.head()
         self.write("later.go", "package imports\n")
         self.commit()
-        self.assertEqual(self.run_tool("next")[:2], (0, second + f"pass 2 base commit: {finished}\n"))
+        self.assertEqual(self.run_tool("next")[:2], (0, second + f"pass 2 base commit: {finished}\n" + DENY_02))
 
     def test_a_finished_ticket_edited_on_the_branch_that_marked_it_is_reported_after_a_merge(self):
         self.git("checkout", "-qb", "side")
