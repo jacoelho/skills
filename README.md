@@ -131,7 +131,7 @@ Update with `claude plugin update jacoelho@jacoelho`, or turn on auto-update for
 
 ## Develop
 
-To try uncommitted edits, start a session with `claude --plugin-dir /path/to/skills`. It loads the checkout in place, and `/reload-plugins` picks up further edits. Run `claude plugin validate .`, `claude plugin test .`, `node --test tests/change-overview/*.check.mjs`, `node --test tests/technical-document/*.check.mjs`, `PW_DIR=<dir with playwright> node --test tests/app-screen-design/*.check.mjs` and `ast-grep test --skip-snapshot-tests` in `hooks/comment-policy/` before pushing. The geometry tests need a browser to lay pages out.
+To try uncommitted edits, start a session with `claude --plugin-dir /path/to/skills`. It loads the checkout in place, and `/reload-plugins` picks up further edits. Run `claude plugin validate .`, `claude plugin test .`, `node --test tests/change-overview/*.check.mjs`, `node --test tests/technical-document/*.check.mjs`, `node --test tests/programming-go-performance/*.check.mjs`, `PW_DIR=<dir with playwright> node --test tests/app-screen-design/*.check.mjs` and `ast-grep test --skip-snapshot-tests` in `hooks/comment-policy/` before pushing. The geometry tests need a browser to lay pages out.
 
 A machine can also install from the local checkout instead of GitHub:
 

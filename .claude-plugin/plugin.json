@@ -1,6 +1,6 @@
 {
   "name": "jacoelho",
-  "description": "Personal skills, subagents and hooks (context handoff, comment policy): Go API design, performance and modern idioms, Rust review and performance, terminal UIs (Bubble Tea, Ratatui), Godot, Blender, optimisation campaigns, testing, specs, prompt sharpening and reframing, architecture review, technical writing and document co-authoring.",
+  "description": "Personal skills, subagents and hooks (context handoff, comment policy): Go API design and performance, Rust review and performance, terminal UIs (Bubble Tea, Ratatui), Godot, Blender, optimisation campaigns, testing, specs, prompt sharpening and reframing, architecture review, technical writing and document co-authoring.",
   "author": {
     "name": "José Coelho"
   },
