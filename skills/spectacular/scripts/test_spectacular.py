@@ -5,13 +5,15 @@ import itertools
 import json
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import spec  # noqa: E402  # importable only after the sys.path insert above
+import spectacular  # noqa: E402  # importable only after the sys.path insert above
 
 REC_1_QUESTION = (
     "Open: Two recipes in one group get the same name.\n"
@@ -85,7 +87,7 @@ REVIEW = (
 )
 
 START = "1 decided, 2 assumed, 3 open: REC-1 REC-2 SHR-1\n"
-TO_REVIEW = "assumptions for 'spec review': 2\n"
+TO_REVIEW = "assumptions for 'spectacular.py review': 2\n"
 
 
 class SpecTest(unittest.TestCase):
@@ -103,22 +105,20 @@ class SpecTest(unittest.TestCase):
     def run_spec(self, *argv):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = spec.main([argv[0], "--dir", str(self.specs), *argv[1:]])
+            code = spectacular.main([argv[0], "--dir", str(self.specs), *argv[1:]])
         return code, out.getvalue(), err.getvalue()
 
     def answer(self, text, *flags):
         answers = self.root / "ANSWERS.md"
         answers.write_text(text)
-        return self.run_spec("answer", str(answers), *flags)
+        return self.run_spec("apply", str(answers), *flags)
 
     def with_questions(self, text, *flags):
-        return self.answer(text, "--questions", str(self.root / "QUESTIONS.md"), *flags)
+        return self.answer(text, "--list", str(self.root / "QUESTIONS.md"), *flags)
 
-    def reviewed(self, reply=None):
-        if reply is None:
-            return self.run_spec("reviewed", str(self.root / "REVIEW.md"))
+    def reviewed(self, reply="No changes.\n"):
         (self.root / "REPLY.md").write_text(reply)
-        return self.run_spec("reviewed", str(self.root / "REVIEW.md"), str(self.root / "REPLY.md"))
+        return self.run_spec("apply", str(self.root / "REPLY.md"), "--list", str(self.root / "REVIEW.md"))
 
     def entry(self, name, entry_id):
         text = (self.specs / name).read_text()
@@ -138,7 +138,8 @@ class StatusTest(SpecTest):
         code, out, _ = self.run_spec("status", "--json")
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), {"decided": 1, "assumed": ["REC-4", "SHR-2"],
-                                           "open": ["REC-1", "REC-2", "SHR-1"], "findings": []})
+                                           "open": ["REC-1", "REC-2", "SHR-1"], "findings": [],
+                                       "warnings": []})
 
     def test_each_malformed_entry_is_reported_at_its_line_with_a_fix(self):
         cases = {
@@ -225,7 +226,7 @@ class StatusTest(SpecTest):
     def test_a_missing_directory_is_refused_with_what_to_do(self):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = spec.main(["status", "--dir", str(self.root / "absent")])
+            code = spectacular.main(["status", "--dir", str(self.root / "absent")])
         self.assertEqual((code, out.getvalue()), (2, ""))
         self.assertIn("no such directory. Fix:", err.getvalue())
 
@@ -303,7 +304,7 @@ class AnswerTest(SpecTest):
 
     def test_accepting_the_default_settles_it_and_leaving_it_open_assumes_it(self):
         code, out, _ = self.with_questions("1. Your call.\n3. ok\n")
-        self.assertEqual((code, out), (0, "decided 1: SHR-1\nassumed: REC-1\nstill open: REC-2\nassumptions for 'spec review': 3\n"))
+        self.assertEqual((code, out), (0, "decided 1: SHR-1\nassumed: REC-1\nstill open: REC-2\nassumptions for 'spectacular.py review': 3\n"))
         self.assertEqual(self.entry("recipes.md", "REC-1"),
                          "## REC-1 Duplicate names\n\n"
                          "Assumed: The second is refused with 409.\n"
@@ -322,7 +323,7 @@ class AnswerTest(SpecTest):
 
     def test_an_answer_with_nothing_after_its_number_leaves_the_question_to_be_assumed(self):
         code, out, _ = self.with_questions("1. a\n3.\n")
-        self.assertEqual((code, out), (0, "decided 1: REC-1\nassumed: SHR-1\nstill open: REC-2\nassumptions for 'spec review': 3\n"))
+        self.assertEqual((code, out), (0, "decided 1: REC-1\nassumed: SHR-1\nstill open: REC-2\nassumptions for 'spectacular.py review': 3\n"))
 
     def test_an_accepting_word_with_more_after_it_keeps_the_rest_as_a_comment_to_fold_in(self):
         code, out, _ = self.with_questions("3. ok, but 7 days for guests\n")
@@ -405,7 +406,7 @@ class AnswerTest(SpecTest):
         before = {path: path.read_text() for path in self.specs.rglob("*.md")}
         locked.chmod(0o555)
         self.addCleanup(locked.chmod, 0o755)
-        code, out, err = self.run_spec("answer", "--rest-default")
+        code, out, err = self.run_spec("apply", "--rest-default")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("cannot write", err)
         self.assertIn("nothing was changed", err)
@@ -424,7 +425,7 @@ class AnswerTest(SpecTest):
         before = self.files()
         code, out, _ = self.with_questions(answers)
         self.assertEqual((code, out), (0, "decided 0\nnot open, left as they are: REC-1 REC-2 SHR-1\n"
-                                          "assumptions for 'spec review': 3\n"))
+                                          "assumptions for 'spectacular.py review': 3\n"))
         self.assertEqual(self.files(), before)
 
     def test_one_bad_answer_leaves_every_file_unchanged(self):
@@ -446,7 +447,7 @@ class AnswerTest(SpecTest):
         before = self.files()
         code, _, err = self.answer("1. a\n")
         self.assertEqual(code, 2)
-        self.assertIn("pass --questions with the list that was sent", err)
+        self.assertIn("pass --list with the list that was sent", err)
         self.assertEqual(self.files(), before)
         code, out, _ = self.answer("SHR-1: a\n[REC-1] b\n")
         self.assertEqual((code, out), (0, "decided 2: REC-1 SHR-1\nstill open: REC-2\n" + TO_REVIEW))
@@ -458,20 +459,20 @@ class AnswerTest(SpecTest):
         self.assertEqual(self.run_spec("status")[1], "2 decided, 2 assumed, 2 open: REC-2 SHR-1\n")
         code, out, _ = self.with_questions("1. a\n", "--rest-default")
         self.assertEqual((code, out), (0, "decided 0\nassumed: REC-2 SHR-1\nnot open, left as they are: REC-1\n"
-                                          "assumptions for 'spec review': 4\n"))
+                                          "assumptions for 'spectacular.py review': 4\n"))
         self.assertEqual(self.entry("sharing.md", "SHR-1"),
                          "## SHR-1 Link expiry\n\nAssumed: It expires after 30 days.\nCase: POST with no expiresAt.\n"
                          "Rejected: It never expires.\n\n")
         self.assertEqual(self.run_spec("status"), (0, "2 decided, 4 assumed, 0 open\n", ""))
 
     def test_every_question_can_be_assumed_with_no_answers_at_all(self):
-        code, out, _ = self.run_spec("answer", "--rest-default")
-        self.assertEqual((code, out), (0, "decided 0\nassumed: REC-1 REC-2 SHR-1\nassumptions for 'spec review': 5\n"))
+        code, out, _ = self.run_spec("apply", "--rest-default")
+        self.assertEqual((code, out), (0, "decided 0\nassumed: REC-1 REC-2 SHR-1\nassumptions for 'spectacular.py review': 5\n"))
         self.assertEqual(self.run_spec("status"), (0, "1 decided, 5 assumed, 0 open\n", ""))
 
     def test_answering_with_nothing_to_apply_is_refused(self):
         before = self.files()
-        code, out, err = self.run_spec("answer")
+        code, out, err = self.run_spec("apply")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("no answers given. Fix:", err)
         self.assertEqual(self.files(), before)
@@ -516,7 +517,7 @@ class AnswerTest(SpecTest):
         code, out, _ = self.with_questions("1. a\n3. a\n", "--rest-default")
         self.assertEqual(code, 0)
         self.assertIn("decided 1: REC-1\n", out)
-        self.assertIn("changed since the list was sent, not answered; send 'spec questions' again: SHR-1\n", out)
+        self.assertIn("changed since the list was sent, not answered; send 'spectacular.py questions' again: SHR-1\n", out)
         self.assertIn("still open: SHR-1\n", out)
         self.assertEqual(path.read_text(), before["sharing.md"])
 
@@ -581,10 +582,10 @@ class ReviewedTest(SpecTest):
         (self.specs / "sharing.md").write_text(SHARING[:SHARING.index("## SHR-2")])
         code, out, _ = self.reviewed("1. The old slug keeps working.\n")
         self.assertEqual((code, out), (0, "decided 1: REC-4\n"
-                                          "changed since the list was sent, not settled; send 'spec review' again: SHR-2\n"))
+                                          "changed since the list was sent, not settled; send 'spectacular.py review' again: SHR-2\n"))
 
     def test_assumptions_the_reply_approves_or_leaves_out_become_rules_as_they_stand(self):
-        for name, reply in {"approved": "2. ok\n", "no reply at all": None}.items():
+        for name, reply in {"approved": "2. ok\n", "no changes": "No changes.\n", "an approval with no numbered line": "OK\n"}.items():
             with self.subTest(name):
                 (self.specs / "recipes.md").write_text(RECIPES)
                 (self.specs / "sharing.md").write_text(SHARING)
@@ -607,13 +608,13 @@ class ReviewedTest(SpecTest):
                 (self.specs / "sharing.md").write_text(SHARING)
                 code, out, _ = self.reviewed(reply)
                 self.assertEqual((code, out), (0, "decided 1: SHR-2\nleft open in the reply, still assumptions: REC-4\n"
-                                                  "assumptions for 'spec review': 1\n"))
+                                                  "assumptions for 'spectacular.py review': 1\n"))
                 self.assertEqual((self.specs / "recipes.md").read_text(), RECIPES)
 
     def test_an_assumption_made_after_the_list_was_sent_is_not_settled(self):
-        self.run_spec("answer", "--rest-default")
+        self.run_spec("apply", "--rest-default")
         code, out, _ = self.reviewed()
-        self.assertEqual((code, out), (0, "decided 2: REC-4 SHR-2\nassumptions for 'spec review': 3\n"))
+        self.assertEqual((code, out), (0, "decided 2: REC-4 SHR-2\nassumptions for 'spectacular.py review': 3\n"))
         self.assertEqual(self.run_spec("status"), (0, "3 decided, 3 assumed, 0 open\n", ""))
 
     def test_an_assumption_rewritten_after_the_list_was_sent_is_not_settled_even_by_a_reply(self):
@@ -621,24 +622,23 @@ class ReviewedTest(SpecTest):
             "its text": RECIPES.replace("Assumed: Renaming a recipe changes its slug.", "Assumed: Renaming a recipe keeps its slug."),
             "its title": RECIPES.replace("## REC-4 Renamed recipe", "## REC-4 Renamed cookbook"),
         }
-        for (name, rewritten), reply in itertools.product(rewrites.items(), (None, "1. ok\n", "1. The old slug redirects.\n")):
+        for (name, rewritten), reply in itertools.product(rewrites.items(), ("No changes.\n", "1. ok\n", "1. The old slug redirects.\n")):
             with self.subTest(changed=name, reply=reply):
                 (self.specs / "recipes.md").write_text(rewritten)
                 (self.specs / "sharing.md").write_text(SHARING)
                 code, out, _ = self.reviewed(reply)
                 self.assertEqual((code, out), (0, "decided 1: SHR-2\n"
-                                                  "changed since the list was sent, not settled; send 'spec review' again: REC-4\n"
-                                                  "assumptions for 'spec review': 1\n"))
+                                                  "changed since the list was sent, not settled; send 'spectacular.py review' again: REC-4\n"
+                                                  "assumptions for 'spectacular.py review': 1\n"))
                 self.assertEqual((self.specs / "recipes.md").read_text(), rewritten)
 
     def test_a_reply_numbered_against_the_question_list_settles_nothing(self):
         self.with_questions("1. Your call.\n")
         before = self.files()
         (self.root / "REPLY.md").write_text("1. Use a counter instead.\n")
-        code, out, _ = self.run_spec("reviewed", str(self.root / "QUESTIONS.md"), str(self.root / "REPLY.md"))
-        self.assertEqual(code, 0)
-        self.assertIn("changed since the list was sent, not settled; send 'spec review' again: REC-1\n", out)
-        self.assertEqual(self.files(), before)
+        code, out, err = self.run_spec("apply", str(self.root / "REPLY.md"), "--list", str(self.root / "QUESTIONS.md"))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("apply it with --list and the review list that was sent", err)
         self.assertEqual(self.files(), before)
 
     def test_a_reply_that_cannot_be_applied_is_refused_and_nothing_changes(self):
@@ -648,7 +648,6 @@ class ReviewedTest(SpecTest):
             "a bare letter, when an assumption has no options": ("1. b\n", "REC-4 is an assumption and offers no options."),
             "a letter with a comment": ("1. b, but only on weekdays\n", "REC-4 is an assumption and offers no options."),
             "a bare no": ("2. no\n", "SHR-2: 'no' does not say what to build."),
-            "no reply lines": ("Looks fine, thanks.\n", "no answers found"),
         }
         for name, (reply, message) in cases.items():
             with self.subTest(name):
@@ -679,7 +678,7 @@ class ReviewedTest(SpecTest):
         code, out, _ = self.reviewed(reply)
         self.assertEqual((code, out), (0, "decided 0\nnot assumptions, left as they are: SHR-2\n"
                                           "left open in the reply, still assumptions: REC-4\n"
-                                          "assumptions for 'spec review': 1\n"))
+                                          "assumptions for 'spectacular.py review': 1\n"))
         self.assertEqual(self.files(), after)
 
     def test_applying_the_same_review_again_changes_nothing(self):
@@ -688,6 +687,463 @@ class ReviewedTest(SpecTest):
         code, out, _ = self.reviewed("1. The old slug keeps working.\n")
         self.assertEqual((code, out), (0, "decided 0\nnot assumptions, left as they are: REC-4 SHR-2\n"))
         self.assertEqual(self.files(), after)
+
+
+IMPORTS = """# Imports
+
+## IMP-1 Import source
+
+Open: Where recipes can be imported from.
+Case: a user opens the import page.
+Options: Nowhere. | A URL. | A file.
+Default: Nowhere.
+Reason: Importing is not in the brief.
+
+## IMP-2 Unreachable URL
+
+Open: An import URL does not answer.
+Case: import from a host that is down.
+Options: A URL import whose host does not answer is refused. | A URL import whose host does not answer is retried.
+Default: A URL import whose host does not answer is refused.
+Reason: A retry hides the failure.
+After: IMP-1 b
+
+## IMP-3 Retry count
+
+Open: How often a failed import is retried.
+Case: the host stays down.
+Options: A failed URL import is retried once. | A failed URL import is retried three times.
+Default: A failed URL import is retried once.
+Reason: One retry covers a blip.
+After: IMP-2 b
+
+## IMP-4 Import size
+
+Open: The largest import accepted.
+Case: import a 5 MB page.
+Options: An import over 1 MB is refused. | An import over 10 MB is refused.
+Default: An import over 1 MB is refused.
+Reason: Recipes are small.
+After: IMP-1 b c
+"""
+
+
+class ApplyTest(SpecTest):
+    def test_a_reply_that_answers_nothing_on_a_question_list_is_refused(self):
+        before = self.files()
+        for reply in ("No changes.\n", "lgtm\n"):
+            with self.subTest(reply=reply):
+                code, out, err = self.with_questions(reply)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("no answers found", err)
+                self.assertEqual(self.files(), before)
+
+    def test_a_review_reply_in_prose_with_no_numbered_line_is_refused(self):
+        before = self.files()
+        code, out, err = self.reviewed("The slug should stay the same after a rename.\n")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("is not an approval", err)
+        self.assertEqual(self.files(), before)
+
+    def test_a_reply_that_quotes_the_list_and_changes_nothing_approves_it(self):
+        quoted = "".join(f"> {line}\n" for line in (self.root / "REVIEW.md").read_text().splitlines())
+        self.assertEqual(self.reviewed(quoted + "\nNo changes.\n"), (0, "decided 2: REC-4 SHR-2\n", ""))
+
+    def test_an_empty_review_list_applies_nothing(self):
+        self.reviewed()
+        (self.root / "REVIEW.md").write_text("Nothing was decided on your behalf.\n")
+        before = self.files()
+        code, _, _ = self.reviewed("No changes.\n")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.files(), before)
+
+    def test_a_review_list_is_never_applied_without_the_owners_reply(self):
+        before = self.files()
+        code, out, err = self.run_spec("apply", "--list", str(self.root / "REVIEW.md"))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("no reply given", err)
+        self.assertEqual(self.files(), before)
+
+    def test_unanswered_questions_cannot_be_defaulted_from_a_review_list(self):
+        before = self.files()
+        (self.root / "REPLY.md").write_text("No changes.\n")
+        code, out, err = self.run_spec("apply", str(self.root / "REPLY.md"), "--list", str(self.root / "REVIEW.md"),
+                                       "--rest-default")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("--rest-default applies to a question list", err)
+        self.assertEqual(self.files(), before)
+
+    def test_a_list_that_mixes_questions_and_review_lines_is_refused(self):
+        (self.root / "QUESTIONS.md").write_text(QUESTIONS + "4. [REC-4] Renamed recipe: Renaming a recipe changes its slug.\n")
+        before = self.files()
+        code, out, err = self.with_questions("1. a\n")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("mixes questions and review lines", err)
+        self.assertEqual(self.files(), before)
+
+    def test_a_partial_reply_then_the_defaults_leave_nothing_open(self):
+        code, out, _ = self.with_questions("1. b\n3. Your call.\n", "--rest-default")
+        self.assertEqual(code, 0)
+        self.assertIn("decided 1: REC-1\n", out)
+        self.assertIn("Rule: The second gets the slug pancakes-2.\n", self.entry("recipes.md", "REC-1"))
+        self.assertIn("Assumed: It expires after 30 days.\n", self.entry("sharing.md", "SHR-1"))
+        self.assertIn("Assumed: A recipe must contain every word, in any order.\n", self.entry("recipes.md", "REC-2"))
+        self.assertEqual(self.run_spec("status"), (0, "2 decided, 4 assumed, 0 open\n", ""))
+
+
+class WarningTest(SpecTest):
+    def test_a_long_or_joined_assumption_is_warned_about_without_failing_status(self):
+        long_line = " ".join(["word"] * 26) + "."
+        cases = {
+            "26 words": (f"## TAG-1 Tags\n\nAssumed: {long_line}\nCase: c.\n", "TAG-1 Assumed has 26 words."),
+            "a semicolon": ("## TAG-1 Tags\n\nAssumed: Tags are lowercased; spaces become hyphens.\nCase: c.\n",
+                            "TAG-1 Assumed joins clauses with a semicolon."),
+            "a semicolon in a Default": ("## TAG-1 Tags\n\nOpen: q\nCase: c.\nOptions: x. | y.\nDefault: x; and y.\nReason: r.\n",
+                                         "TAG-1 Default joins clauses with a semicolon."),
+        }
+        for name, (text, message) in cases.items():
+            with self.subTest(name):
+                (self.specs / "tags.md").write_text(text)
+                code, out, err = self.run_spec("status")
+                self.assertEqual(code, 0)
+                self.assertNotIn("warning", out)
+                self.assertIn(f"warning: {self.specs / 'tags.md'}:1: {message}", err)
+
+    def test_quoted_semicolons_short_lines_options_and_rules_are_not_warned_about(self):
+        cases = {
+            "25 words": "Assumed: " + " ".join(["word"] * 25) + ".\nCase: c.\n",
+            "a semicolon in backticks": "Assumed: The separator is \x60;\x60 between tags.\nCase: c.\n",
+            "a semicolon in quotes": 'Assumed: The separator is ";" between tags.\nCase: c.\n',
+            "a semicolon in an option": "Open: q\nCase: c.\nOptions: x; y. | z.\nDefault: z.\nReason: r.\n",
+            "a semicolon in a rule": "Rule: Tags are lowercased; spaces become hyphens.\n",
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                (self.specs / "tags.md").write_text(f"## TAG-1 Tags\n\n{body}")
+                code, _, err = self.run_spec("status")
+                self.assertEqual((code, err), (0, ""))
+
+    def test_the_lists_carry_no_warnings(self):
+        (self.specs / "tags.md").write_text("## TAG-1 Tags\n\nAssumed: Tags are lowercased; spaces become hyphens.\nCase: c.\n")
+        for command in ("questions", "review"):
+            with self.subTest(command):
+                code, _, err = self.run_spec(command)
+                self.assertEqual((code, err), (0, ""))
+
+
+class DependencyTest(SpecTest):
+    def setUp(self):
+        super().setUp()
+        (self.specs / "recipes.md").unlink()
+        (self.specs / "sharing.md").unlink()
+        (self.specs / "imports.md").write_text(IMPORTS)
+
+    def asked(self, *flags):
+        code, out, err = self.run_spec("questions", *flags)
+        self.assertEqual(code, 0, err)
+        (self.root / "QUESTIONS.md").write_text(out)
+        return [line.split("]")[0].split("[")[1] for line in out.splitlines()], err
+
+    def test_a_question_waits_until_the_one_it_depends_on_is_settled(self):
+        self.assertEqual(self.asked(), (["IMP-1"], "held back until the question each depends on is settled: IMP-2 IMP-3 IMP-4\n"
+                                                    "questions others depend on, with how many: IMP-1 (3)\n"))
+        self.assertEqual(self.asked("--all")[0], ["IMP-1", "IMP-2", "IMP-3", "IMP-4"])
+
+    def test_an_answer_removes_the_questions_it_rules_out_and_theirs(self):
+        cases = {
+            "a": ([], ["IMP-2", "IMP-3", "IMP-4"]),
+            "c": (["IMP-4"], ["IMP-2", "IMP-3"]),
+            "b": (["IMP-2", "IMP-4"], []),
+        }
+        for letter, (asked_next, removed) in cases.items():
+            with self.subTest(answer=letter):
+                (self.specs / "imports.md").write_text(IMPORTS)
+                self.asked()
+                code, out, _ = self.with_questions(f"1. {letter}\n", "--json")
+                self.assertEqual(code, 0)
+                self.assertEqual(json.loads(out)["removed"], removed)
+                text = (self.specs / "imports.md").read_text()
+                self.assertEqual([i for i in ("IMP-2", "IMP-3", "IMP-4") if f"## {i} " not in text], removed)
+                self.assertEqual(self.asked()[0], asked_next)
+
+    def test_an_answer_in_other_words_keeps_the_questions_that_depend_on_it(self):
+        self.asked()
+        code, out, _ = self.with_questions("1. Only from a shared folder.\n", "--json")
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual((result["removed"], result["answered_in_words"]), ([], ["IMP-2", "IMP-4"]))
+        self.assertEqual((self.specs / "imports.md").read_text().count("Open: "), 3)
+
+    def test_a_question_the_owner_answered_is_kept_even_when_another_answer_rules_it_out(self):
+        self.asked("--all")
+        code, out, _ = self.with_questions("1. a\n2. a\n", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["removed"], ["IMP-3", "IMP-4"])
+        self.assertIn("Rule: A URL import whose host does not answer is refused.\n", self.entry("imports.md", "IMP-2"))
+
+    def test_an_assumed_answer_settles_the_question_others_wait_on(self):
+        self.asked()
+        self.with_questions("1. Your call.\n")
+        self.assertIn("Assumed: Nowhere.\n", self.entry("imports.md", "IMP-1"))
+        self.assertEqual(self.asked()[0], ["IMP-2", "IMP-4"])
+
+    def test_a_question_answered_after_it_changed_goes_with_the_question_it_depends_on(self):
+        self.asked("--all")
+        (self.specs / "imports.md").write_text(IMPORTS.replace("Reason: One retry covers a blip.", "Reason: One retry covers a short outage."))
+        code, out, _ = self.with_questions("1. a\n3. b\n", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["removed"], ["IMP-2", "IMP-3", "IMP-4"])
+        self.assertEqual(self.run_spec("status"), (0, "1 decided, 0 assumed, 0 open\n", ""))
+
+    def test_a_default_does_not_keep_a_question_the_answer_rules_out(self):
+        self.asked("--all")
+        code, out, _ = self.with_questions("1. a\n", "--rest-default", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual((json.loads(out)["removed"], json.loads(out)["assumed"]), (["IMP-2", "IMP-3", "IMP-4"], []))
+
+    def test_status_runs_where_git_is_not_installed(self):
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {"PATH": empty}):
+            self.assertEqual(self.run_spec("status"), (0, "0 decided, 0 assumed, 4 open: IMP-1 IMP-2 IMP-3 IMP-4\n", ""))
+
+    def test_an_assumption_answered_by_id_names_the_questions_that_depend_on_it(self):
+        self.asked("--all")
+        self.assertEqual(self.with_questions("1. Your call.\n")[0], 0)
+        code, out, _ = self.answer("IMP-1: Only from allow-listed hosts.\n", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual((json.loads(out)["removed"], json.loads(out)["answered_in_words"]), ([], ["IMP-2", "IMP-4"]))
+
+    def test_a_review_that_changes_an_assumption_names_the_questions_that_depend_on_it(self):
+        self.asked("--all")
+        self.assertEqual(self.with_questions("1. Your call.\n")[0], 0)
+        assumed, review = (self.specs / "imports.md").read_text(), self.run_spec("review")[1]
+        for reply, expected in (("No changes.\n", []), ("IMP-1: Only from allow-listed hosts.\n", ["IMP-2", "IMP-4"])):
+            with self.subTest(reply=reply):
+                (self.specs / "imports.md").write_text(assumed)
+                (self.root / "REVIEW.md").write_text(review)
+                (self.root / "REPLY.md").write_text(reply)
+                code, out, _ = self.run_spec("apply", str(self.root / "REPLY.md"), "--list", str(self.root / "REVIEW.md"), "--json")
+                self.assertEqual((code, json.loads(out)["answered_in_words"]), (0, expected))
+
+    def test_a_broken_dependency_is_reported(self):
+        cases = {
+            "an unknown entry": (IMPORTS.replace("After: IMP-1 b c", "After: IMP-9 b"), "IMP-4 depends on IMP-9, which no entry has."),
+            "an option the question lacks": (IMPORTS.replace("After: IMP-1 b c", "After: IMP-1 d"), "IMP-4 names an option IMP-1 does not offer."),
+            "a loop": (IMPORTS.replace("Reason: Importing is not in the brief.\n", "Reason: Importing is not in the brief.\nAfter: IMP-3 a\n"),
+                       "IMP-1 depends on itself through IMP-1 IMP-3 IMP-2."),
+            "no letters": (IMPORTS.replace("After: IMP-1 b c", "After: IMP-1"), "IMP-4 has an After line that is not an entry ID and option letters."),
+        }
+        for name, (text, message) in cases.items():
+            with self.subTest(name):
+                (self.specs / "imports.md").write_text(text)
+                code, out, _ = self.run_spec("status")
+                self.assertEqual(code, 1)
+                self.assertIn(message, out)
+                self.assertEqual(self.run_spec("questions")[0], 2)
+
+
+class GitTest(SpecTest):
+    def setUp(self):
+        super().setUp()
+        environment = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
+                       "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        patcher = mock.patch.dict(os.environ, environment)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name in ("QUESTIONS.md", "REVIEW.md"):
+            (self.root / name).unlink()
+        self.git("init", "-q", "-b", "main")
+
+    def git(self, *argv):
+        return subprocess.run(["git", *argv], cwd=self.root, capture_output=True, text=True, check=True).stdout
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD").strip()
+
+
+class OptionsChangedTest(GitTest):
+    def test_a_committed_spec_that_is_not_utf8_is_refused_by_name(self):
+        (self.specs / "imports.md").write_bytes(IMPORTS.replace("not in the brief.", "not in the brief \xe9.").encode("latin-1"))
+        self.commit("latin-1")
+        (self.specs / "imports.md").write_text(IMPORTS)
+        code, _, err = self.run_spec("status")
+        self.assertEqual(code, 2)
+        self.assertIn("imports.md at HEAD: not UTF-8 text", err)
+
+    def test_a_question_whose_dependency_changed_its_options_since_the_last_commit_is_flagged(self):
+        (self.specs / "imports.md").write_text(IMPORTS)
+        self.commit("spec")
+        self.assertEqual(self.run_spec("status")[0], 0)
+        (self.specs / "imports.md").write_text(IMPORTS.replace("Options: Nowhere. | A URL. | A file.", "Options: Nowhere. | A file. | A URL."))
+        code, out, _ = self.run_spec("status")
+        self.assertEqual(code, 1)
+        self.assertIn("IMP-2 names options of IMP-1, whose options changed since the last commit.", out)
+        self.assertIn("IMP-4 names options of IMP-1, whose options changed since the last commit.", out)
+        self.assertEqual(self.run_spec("questions")[0], 0)
+
+
+class RootSpecsTest(GitTest):
+    def test_spec_files_at_the_repository_root_are_closed_and_citations_still_checked(self):
+        for name in ("recipes.md", "sharing.md"):
+            (self.specs / name).rename(self.root / name)
+        self.specs.rmdir()
+        self.specs = self.root
+        base = self.commit("base")
+        self.git("switch", "-q", "-c", "task")
+        (self.root / "tags.md").write_text(TAGS)
+        (self.root / "app.py").write_text("# TAG-1\n")
+        self.commit("task")
+        code, out, err = self.run_spec("close", "--base", base)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("app.py:1:# TAG-1", err)
+        (self.root / "app.py").write_text("print('tags')\n")
+        self.commit("words")
+        self.assertEqual(self.run_spec("close", "--base", base)[0], 0)
+        self.assertFalse((self.root / "tags.md").exists())
+
+
+TAGS = "# Tags\n\n## TAG-1 Tag case\n\nRule: Tags are lowercased.\n"
+REC_5 = "\n## REC-5 Recipe photo\n\nRule: A recipe has at most one photo.\n"
+
+
+class CloseTest(GitTest):
+    def setUp(self):
+        super().setUp()
+        self.base_files = self.files()
+        self.base = self.commit("base")
+        self.git("switch", "-q", "-c", "task")
+        (self.specs / "recipes.md").write_text(RECIPES + REC_5)
+        (self.specs / "tags.md").write_text(TAGS)
+        (self.root / "app.py").write_text("print('photo')\n")
+        self.task = self.commit("task")
+
+    def close(self, base=None):
+        return self.run_spec("close", "--base", base or self.base)
+
+    def test_entries_added_since_the_base_are_removed_and_staged(self):
+        code, out, _ = self.close()
+        self.assertEqual(code, 0)
+        self.assertIn("removed 2: REC-5 TAG-1", out)
+        self.assertEqual(self.files(), self.base_files)
+        self.assertEqual(self.git("diff", "--cached", "--name-status").split("\n")[:2],
+                         ["M\tspecs/recipes.md", "D\tspecs/tags.md"])
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=all"), "M  specs/recipes.md\nD  specs/tags.md\n")
+
+    def test_close_refuses_and_changes_nothing(self):
+        cases = {
+            "no work since the base": (lambda: None, "HEAD", "nothing is committed since the base"),
+            "a detached HEAD": (lambda: self.git("switch", "-q", "--detach"), None, "HEAD is detached"),
+            "an unknown base": (lambda: None, "no-such-commit", "no-such-commit: no such commit"),
+            "an added entry still open": (lambda: ((self.specs / "tags.md").write_text(TAGS + "\n## TAG-2 Tag length\n\nOpen: q\nCase: c.\n"
+                                                                                       "Options: x. | y.\nDefault: x.\nReason: r.\n"),
+                                                   self.commit("open")), None, "not settled by the owner: TAG-2"),
+            "an added entry still assumed": (lambda: ((self.specs / "tags.md").write_text(TAGS + "\n## TAG-2 Tag length\n\nAssumed: x.\nCase: c.\n"),
+                                                      self.commit("assumed")), None, "not settled by the owner: TAG-2"),
+            "an uncommitted spec file": (lambda: (self.specs / "notes.md").write_text("draft\n"), None, "has changes not committed"),
+            "an ignored spec file": (lambda: ((self.root / ".gitignore").write_text("drafts.md\n"), self.commit("ignore"),
+                                              (self.specs / "drafts.md").write_text("# Drafts\n")), None, "has changes not committed"),
+            "committed code citing a removed entry": (lambda: ((self.root / "app.py").write_text("# TAG-1\n"), self.commit("cite")),
+                                                      None, "app.py:1:# TAG-1"),
+            "untracked code citing a removed entry": (lambda: (self.root / "notes.txt").write_text("see REC-5\n"), None, "notes.txt:1:see REC-5"),
+        }
+        for name, (arrange, base, message) in cases.items():
+            with self.subTest(name):
+                self.git("switch", "-q", "-f", "task")
+                self.git("reset", "-q", "--hard", self.task)
+                self.git("clean", "-q", "-fdx")
+                arrange()
+                before = (self.files(), self.git("status", "--porcelain", "--untracked-files=all", "--ignored"))
+                code, out, err = self.close(base)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn(message, err)
+                self.assertEqual((self.files(), self.git("status", "--porcelain", "--untracked-files=all", "--ignored")), before)
+
+    def test_an_entry_moved_into_a_new_file_stays_with_that_file(self):
+        rec_4 = "## REC-4 Renamed recipe\n\nAssumed: Renaming a recipe changes its slug.\nCase: rename \"Pancakes\" to \"Crepes\".\n"
+        (self.specs / "recipes.md").write_text(RECIPES.replace(rec_4, "") + REC_5)
+        (self.specs / "tags.md").write_text(TAGS + "\n" + rec_4)
+        self.commit("move")
+        self.assertEqual(self.close()[0], 0)
+        self.assertEqual((self.specs / "tags.md").read_text(), "# Tags\n\n" + rec_4)
+        self.assertEqual(self.git("status", "--porcelain"), "M  specs/recipes.md\nM  specs/tags.md\n")
+
+    def test_an_ignored_file_that_is_not_a_spec_does_not_block_close(self):
+        (self.root / ".gitignore").write_text(".DS_Store\n")
+        self.commit("ignore")
+        (self.specs / ".DS_Store").write_text("x")
+        self.assertEqual(self.close()[0], 0)
+
+    def test_entries_in_a_file_whose_name_git_quotes_stay(self):
+        self.git("switch", "-q", "main")
+        (self.specs / "données.md").write_text("# Données\n\n## DON-1 Export\n\nRule: An export is a CSV file.\n")
+        base = self.commit("base with a non-ASCII name")
+        self.git("switch", "-q", "task")
+        self.git("rebase", "-q", "main")
+        self.assertEqual(self.close(base)[0], 0)
+        self.assertEqual((self.specs / "données.md").read_text(), "# Données\n\n## DON-1 Export\n\nRule: An export is a CSV file.\n")
+
+    def test_close_refuses_while_a_kept_entry_depends_on_one_it_removes(self):
+        (self.specs / "recipes.md").write_text(RECIPES.replace("Reason: A rename hides the clash.\n", "Reason: A rename hides the clash.\nAfter: TAG-1 a\n") + REC_5)
+        self.commit("depend")
+        before = self.files()
+        code, out, err = self.close()
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("these entries cite an entry that close removes: REC-1.", err)
+        self.assertEqual(self.files(), before)
+
+    def test_close_leaves_the_files_as_they_were_when_staging_fails(self):
+        before = self.files()
+        (self.root / ".git" / "index.lock").write_text("")
+        code, out, err = self.close()
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("index.lock", err)
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+
+    def test_close_refuses_on_the_default_branch_and_from_a_base_off_the_branch(self):
+        self.git("switch", "-q", "-c", "other", self.base)
+        (self.root / "notes.txt").write_text("x\n")
+        elsewhere = self.commit("elsewhere")
+        self.git("switch", "-q", "task")
+        code, _, err = self.close(elsewhere)
+        self.assertEqual(code, 2)
+        self.assertIn("is not an ancestor of HEAD", err)
+        self.git("switch", "-q", "main")
+        self.git("merge", "-q", "--ff-only", "task")
+        before = self.files()
+        code, _, err = self.close()
+        self.assertEqual(code, 2)
+        self.assertIn("HEAD is on the default branch main", err)
+        self.assertEqual(self.files(), before)
+
+    def test_close_refuses_when_a_merge_follows_the_base(self):
+        self.git("switch", "-q", "main")
+        (self.specs / "exports.md").write_text("# Exports\n\n## DON-1 Export\n\nRule: An export is a CSV file.\n")
+        self.commit("another task")
+        self.git("switch", "-q", "task")
+        self.git("merge", "-q", "--no-edit", "main")
+        before = self.files()
+        code, out, err = self.close()
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("merge commits follow", err)
+        self.assertEqual(self.files(), before)
+
+    def test_close_with_nothing_added_stages_nothing(self):
+        self.assertEqual(self.close()[0], 0)
+        self.commit("closed")
+        (self.root / "app.py").write_text("print('changed')\n")
+        (self.root / "scratch.txt").write_text("x\n")
+        self.assertEqual(self.close()[:2], (0, "removed 0\nthe removal is staged; commit it with the work.\n"))
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+
+    def test_an_entry_present_at_the_base_stays_even_when_it_was_changed(self):
+        (self.specs / "recipes.md").write_text((RECIPES + REC_5).replace("Rule: A slug is the lowercased name", "Rule: A slug is the name"))
+        self.commit("edit")
+        self.assertEqual(self.close()[0], 0)
+        text = (self.specs / "recipes.md").read_text()
+        self.assertIn("Rule: A slug is the name", text)
+        self.assertNotIn("REC-5", text)
 
 
 if __name__ == "__main__":

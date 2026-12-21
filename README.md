@@ -62,13 +62,13 @@ Run `ast-grep test --skip-snapshot-tests` in `hooks/comment-policy/` after chang
 
 ## Spectacular
 
-`/jacoelho:spectacular` finds the behavioural decisions a brief, ticket or change request leaves open, asks you about the ones that need you, builds the rest on recorded assumptions, and gives you one list of those assumptions to review when the work is done. Every decision is kept under `specs/`. A decision nobody recorded becomes a rule the implementer invents, and it surfaces after the code exists.
+`/jacoelho:spectacular` finds the behavioural decisions a brief, ticket or change request leaves open, asks you about the ones that need you, builds the rest on recorded assumptions, and gives you one list of those assumptions to review when the work is done. Every decision is kept under `specs/`: with `--anchored`, the default, for later changes to rewrite; with `--first`, for this task only, removed once every entry is settled and the work is committed. A decision nobody recorded becomes a rule the implementer invents, and it surfaces after the code exists.
 
 1. **Sweep:** it checks every operation in scope against nine classes of gap, such as what counts as a duplicate, what an omitted input defaults to, and what happens to things that refer to a deleted item.
 2. **Sort:** each gap becomes a question, when a wrong guess would be costly to undo or the options are real preferences, or an assumption, which it decides and builds. A whole product comes to about 20 questions.
-3. **Ask:** a question carries a concrete case, the options, and the default it will build if you do not answer. You get the questions as one numbered list, or one at a time in the session. Reply in your own words, with an option letter, or with "your call".
+3. **Ask:** a question carries a concrete case, the options, and the default it will build if you do not answer. A question that matters only under some answers of another waits until that one is answered, and an answer that rules it out removes it. Questions the existing code already answers are not asked; they come back in the review. You get the questions as numbered lists in up to three rounds, or a few at a time in the session. Reply in your own words, with an option letter, or with "your call".
 4. **Build:** it has no implementation method. It asks only that a change to a recorded behaviour rewrites that entry in the same change.
-5. **Review:** `spec.py review` prints everything decided on your behalf, one line each. Reply to the lines you want changed; the rest stand.
+5. **Review:** `spectacular.py review` prints everything decided on your behalf, one line each. Reply to the lines you want changed; the rest stand.
 
 Each file under `specs/` holds one capability. The first label of a `## <ID> <title>` entry is its state: `Open` is a question waiting for you, `Assumed` was decided on your behalf and not yet reviewed, and `Rule` is settled by your answer or your review.
 
@@ -79,7 +79,7 @@ Assumed: The second recipe named "Pancakes" in a group is refused with 409.
 Case: create "Pancakes" twice.
 ```
 
-`python3 skills/spectacular/scripts/spec.py status` counts rules, assumptions and open questions and reports malformed entries; `questions` and `review` print the two lists, `answer` applies your answers, and `reviewed` settles the assumptions on a review list you were sent. Deleting `specs/` removes the method: nothing in the code or tests refers to an entry.
+`python3 skills/spectacular/scripts/spectacular.py status` counts rules, assumptions and open questions, reports malformed entries, and warns about an assumption too long to read at a glance. `questions` and `review` print the two lists, `apply` applies your reply to either one, and `close` removes the entries a `--first` task added. Deleting `specs/` removes the method: nothing in the code or tests refers to an entry.
 
 ## Architecture
 
