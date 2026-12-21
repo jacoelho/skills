@@ -59,9 +59,14 @@ class Finding:
     message: str
     fix: str
     blocking: bool = True
+    entry: "str | None" = None
 
     def text(self):
         return f"{self.path}:{self.line}: {self.message} Fix: {self.fix}"
+
+
+def at(entry, message, fix, blocking=True):
+    return Finding(str(entry.path), entry.start + 1, message, fix, blocking, entry.id)
 
 
 @dataclass
@@ -127,7 +132,7 @@ def parse(path, findings, lines):
         if marker and fence in (None, marker[1]):
             if fence is None and current:
                 findings.append(Finding(str(path), number, f"{current.id} holds a fenced block.",
-                                        "move it above the first entry; an entry holds labelled lines only."))
+                                        "move it above the first entry; an entry holds labelled lines only.", entry=current.id))
             fence, fence_line = (marker[1], number) if fence is None else (None, 0)
             continue
         if fence:
@@ -155,13 +160,13 @@ def parse(path, findings, lines):
         if match:
             label = match[1]
             if label in current.fields:
-                findings.append(Finding(str(path), number, f"{current.id} has two {label} lines.", "keep one."))
+                findings.append(Finding(str(path), number, f"{current.id} has two {label} lines.", "keep one.", entry=current.id))
             current.fields[label] = match[2].strip()
         elif label and not gap:
             current.fields[label] = f"{current.fields[label]} {line.strip()}".strip()
         else:
             findings.append(Finding(str(path), number, f"{current.id} has text outside a labelled line.",
-                                    "start it with Open:, Case:, Options:, Default:, Assumed:, Rule: or Rejected:."))
+                                    "start it with Open:, Case:, Options:, Default:, Assumed:, Rule: or Rejected:.", entry=current.id))
         gap = False
     if current:
         current.end = len(lines)
@@ -175,28 +180,27 @@ def parse(path, findings, lines):
 
 
 def check(entry):
-    here = (str(entry.path), entry.start + 1)
     present = [label for label in STATES if label in entry.fields]
     if len(present) != 1:
         problem = f"has {' and '.join(present)} lines" if present else "has no Open, Assumed or Rule line"
-        yield Finding(*here, f"{entry.id} {problem}.",
+        yield at(entry, f"{entry.id} {problem}.",
                       "keep exactly one: Open for a question, Assumed for a decision taken without an answer, Rule for a settled one.")
         return
     state = present[0]
     for label in WANTED[state]:
         if not entry.fields.get(label):
-            yield Finding(*here, f"{entry.id} has no {label}.", f"add a '{label}:' line with its text.")
+            yield at(entry, f"{entry.id} has no {label}.", f"add a '{label}:' line with its text.")
     for label in UNWANTED[state]:
         if label in entry.fields:
-            yield Finding(*here, f"{entry.id} is {KIND[state]} and has a {label} line.", f"remove the {label} line.")
+            yield at(entry, f"{entry.id} is {KIND[state]} and has a {label} line.", f"remove the {label} line.")
     if state == "Open" and entry.fields.get("Options") and len(entry.options()) < 2:
-        yield Finding(*here, f"{entry.id} offers fewer than two options.",
+        yield at(entry, f"{entry.id} offers fewer than two options.",
                       "give at least two outcomes separated by ' | ', or write it as an assumption.")
     if state != "Open" and LEFT_PART_OPEN.search(entry.text):
-        yield Finding(*here, f"{entry.id}: part of this was left open.",
+        yield at(entry, f"{entry.id}: part of this was left open.",
                       "keep here what was answered, and record the part left open as its own Assumed entry.", blocking=False)
     if state == "Rule" and "Comment" in entry.fields:
-        yield Finding(*here, f"{entry.id} was answered with an option and a comment.",
+        yield at(entry, f"{entry.id} was answered with an option and a comment.",
                       "fold the comment into the Rule where it limits the rule, then remove the Comment line.", blocking=False)
 
 
@@ -211,8 +215,8 @@ def load(directory):
     for entry in entries:
         if entry.id in seen:
             first = seen[entry.id]
-            findings.append(Finding(str(entry.path), entry.start + 1,
-                                    f"{entry.id} is also at {first.path}:{first.start + 1}.", "give one of them the next free number."))
+            findings.append(at(entry, f"{entry.id} is also at {first.path}:{first.start + 1}.",
+                               "give one of them the next free number."))
         else:
             seen[entry.id] = entry
         findings.extend(check(entry))
@@ -224,17 +228,16 @@ def check_after(entries, by_id):
     for entry in entries:
         if "After" not in entry.fields:
             continue
-        here = (str(entry.path), entry.start + 1)
         link = entry.after()
         parent = by_id.get(link[0]) if link else None
         if not link:
-            yield Finding(*here, f"{entry.id} has an After line that is not an entry ID and option letters.",
+            yield at(entry, f"{entry.id} has an After line that is not an entry ID and option letters.",
                           "write it as 'After: <ID> <letters>', such as 'After: REC-1 b c'.")
         elif parent is None:
-            yield Finding(*here, f"{entry.id} depends on {link[0]}, which no entry has.",
+            yield at(entry, f"{entry.id} depends on {link[0]}, which no entry has.",
                           "name the question it depends on, or remove the After line.")
         elif parent.state == "Open" and any(ord(letter) - 97 >= len(parent.options()) for letter in link[1]):
-            yield Finding(*here, f"{entry.id} names an option {link[0]} does not offer.",
+            yield at(entry, f"{entry.id} names an option {link[0]} does not offer.",
                           f"use letters a to {chr(96 + len(parent.options()))}.")
     for entry in entries:
         chain, current = [], entry
@@ -242,7 +245,7 @@ def check_after(entries, by_id):
             chain.append(current.id)
             current = by_id.get(current.after()[0])
         if current is entry and chain:
-            yield Finding(str(entry.path), entry.start + 1, f"{entry.id} depends on itself through {' '.join(chain)}.",
+            yield at(entry, f"{entry.id} depends on itself through {' '.join(chain)}.",
                           "remove the After line that closes the loop.")
 
 
@@ -259,8 +262,7 @@ def options_changed(entries):
             committed[parent.path] = {e.id: e for e in entries_at(parent.path.parent, "HEAD", parent.path.name) or []}
         before = committed[parent.path].get(parent.id)
         if before is not None and before.options() != parent.options():
-            yield Finding(str(entry.path), entry.start + 1,
-                          f"{entry.id} names options of {parent.id}, whose options changed since the last commit.",
+            yield at(entry, f"{entry.id} names options of {parent.id}, whose options changed since the last commit.",
                           "check the letters on its After line still name the options it depends on.", blocking=False)
 
 
@@ -271,12 +273,11 @@ def warnings(entries):
             text = entry.fields.get(label)
             if not text:
                 continue
-            here = (str(entry.path), entry.start + 1)
             if len(text.split()) > MAX_WORDS:
-                yield Finding(*here, f"{entry.id} {label} has {len(text.split())} words.",
+                yield at(entry, f"{entry.id} {label} has {len(text.split())} words.",
                               f"one decision in at most {MAX_WORDS} words; split the rest into entries.", blocking=False)
             if ";" in QUOTED.sub("", text):
-                yield Finding(*here, f"{entry.id} {label} joins clauses with a semicolon.",
+                yield at(entry, f"{entry.id} {label} joins clauses with a semicolon.",
                               "if it holds two behaviours, make it two entries.", blocking=False)
 
 
@@ -315,7 +316,9 @@ def status(args):
     warned = list(warnings(entries))
     if args.json:
         print(json.dumps({"decided": len(ids["Rule"]), "assumed": ids["Assumed"], "open": ids["Open"],
-                          "findings": [vars(f) for f in findings], "warnings": [vars(w) for w in warned]}))
+                          "findings": [vars(f) for f in findings], "warnings": [vars(w) for w in warned],
+                          "entries": [{"id": e.id, "state": e.state, "path": str(e.path), "title": e.title,
+                                       "fields": e.fields} for e in entries]}))
     else:
         for finding in findings:
             print(finding.text())

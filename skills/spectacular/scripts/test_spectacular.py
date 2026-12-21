@@ -137,9 +137,13 @@ class StatusTest(SpecTest):
     def test_json_lists_the_same_state(self):
         code, out, _ = self.run_spec("status", "--json")
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out), {"decided": 1, "assumed": ["REC-4", "SHR-2"],
-                                           "open": ["REC-1", "REC-2", "SHR-1"], "findings": [],
-                                       "warnings": []})
+        status = json.loads(out)
+        entries = [(Path(e["path"]).name, e["id"], e["state"]) for e in status.pop("entries")]
+        self.assertEqual(status, {"decided": 1, "assumed": ["REC-4", "SHR-2"],
+                                  "open": ["REC-1", "REC-2", "SHR-1"], "findings": [], "warnings": []})
+        self.assertEqual(entries, [("recipes.md", "REC-1", "Open"), ("recipes.md", "REC-2", "Open"),
+                                   ("recipes.md", "REC-3", "Rule"), ("recipes.md", "REC-4", "Assumed"),
+                                   ("sharing.md", "SHR-1", "Open"), ("sharing.md", "SHR-2", "Assumed")])
 
     def test_each_malformed_entry_is_reported_at_its_line_with_a_fix(self):
         cases = {

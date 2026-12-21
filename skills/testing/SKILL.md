@@ -1,7 +1,7 @@
 ---
 name: testing
-description: Test-quality criteria for designing tests before they are written and reviewing existing ones - defect detection, independent expected values, boundaries, doubles, isolation, flakiness and cost. Not a test-first workflow (see `mattpocock-skills:tdd`).
-argument-hint: "[design | review] [code or test path]"
+description: Test-quality criteria for designing tests before they are written and reviewing existing ones - defect detection, independent expected values, boundaries, doubles, isolation, flakiness and cost. Its acceptance mode, used only when asked for acceptance tests or a definition of done before building, has a separate author write them in two passes around the owner's review. Not a red-green-refactor workflow (see `mattpocock-skills:tdd`).
+argument-hint: "[design | review | acceptance] [code, test or request path]"
 ---
 
 # Testing
@@ -10,6 +10,7 @@ argument-hint: "[design | review] [code or test path]"
 
 - **Design** (usual: consulted before tests exist): recommend tests in the design output below. "No new tests needed" is valid if you name the existing tests that already catch the defects.
 - **Review**: report findings in the review format below. Give per-test verdicts or fixes only when asked. A failing test for a contract defect is evidence, not a fix, so it is always required.
+- **Acceptance** (only when asked for acceptance tests, or for the definition of done before building): a separate author writes them in two passes, with the owner's review between. See [Acceptance](#acceptance).
 
 Read the contract (docs, types, callers, requirements), implementation, tests, fixtures and assertion helpers.
 
@@ -23,7 +24,35 @@ Exception: the contract does not define the right result. Say so, name the decis
 
 ## Running tests
 
-During design and review, run only targeted existing tests you have read and confirmed hermetic, plus read-only commands. Do not run the whole suite, integration-tagged or environment-gated tests, or update and record modes (snapshots, golden files). Tracked files and external systems stay unchanged. Writing and running new tests belongs to implementation, not review.
+During design and review, run only targeted existing tests you have read and confirmed hermetic, plus read-only commands. Do not run the whole suite, integration-tagged or environment-gated tests, or update and record modes (snapshots, golden files). Tracked files and external systems stay unchanged. Writing and running new tests belongs to implementation, not review. Acceptance pass 2 is the exception: it writes files only in its test directory, runs only the tests it wrote, and may start the program on a scratch data directory and stop it afterwards. It reads a base commit through a separate worktree, which it removes before it returns, also when the pass fails.
+
+## Acceptance
+
+Acceptance tests say when a feature or change is done. They are written before the code, by an author who will not write it, and the session that builds does not edit them. The criteria below apply; this section adds only what differs.
+
+**Roles.** The main session fills in [the brief](assets/acceptance-brief.md) and gives it to a subagent, the author, once for each pass. The owner is the person who asked for the work. The main session passes the author's questions and Design lines to the owner as written, ends its turn, and neither answers nor approves for them.
+
+**Sources.** The request, and the repository's recorded decisions where it keeps them (such as `specs/`). Every expected value traces to one of them, quoted or derived from it by a rule the line states. Read code only to find the boundary and how to run the program. The one exception is behaviour the request says must not change: there the base commit's output is the expected value, labelled as characterisation.
+
+**Pass 1: design.** Write no test code. Return:
+
+- the interface the tests will use (routes, commands, exported signatures), with each detail no source states marked;
+- one Design line per test, in the design output format: first each outcome the request states for the operations it adds or changes, then each recorded decision about those operations that no line or existing test checks. The owner approves what the lines say and nothing else, so a line states every expected value its test asserts. One test may walk a flow through several operations when its line gives the expected value of each. Stop at the brief's line limit, and list the operations left without a test;
+- each expected value the sources do not settle, or settle two ways, as a question with the answer you would pick and the test each answer implies.
+
+A question the owner leaves unanswered takes the author's pick. Its line says so, and the main session records the pick where the repository keeps decisions, as an assumption, so it reaches the owner's review.
+
+**Pass 2: write.** One test per approved line, and nothing else:
+
+- asserting the values its line states and no others, each with its own failure message. A step the line does not mention is checked only for success. A value that turns out to need asserting is reported as a new line for the owner, not asserted;
+- through the boundary a consumer uses: the running program for a service or command, the exported API for a library;
+- in a directory of their own, and a module or package of their own where the language builds per package, so that code not yet written cannot stop them building;
+- with at least one input the source's example does not use, so that a build which special-cases the example fails;
+- with doubles only for systems outside the program.
+
+Run them and report each result with its cause. "Fails on the assertion: got 201, want 409" shows the test tells the behaviours apart; "fails: 404, the route does not exist" shows only that nothing is built, so say which. When nothing can run yet, say so once, naming what is missing, instead of once per test. Report a test that passes today, and do not delete it: either the behaviour exists or the test cannot fail.
+
+**Lock.** The main session commits the approved tests alone. If commits are not authorised, it asks for this one: the lock has no reference without it. From that commit the builder must not change that directory, which `git diff --exit-code <commit> -- <directory>` checks. A test the builder disputes goes to an author subagent with the dispute, and the owner approves the change before it is committed. Only a deny rule, a hook or a code owners file enforces the lock, and those are repository setup.
 
 ## Criteria
 
