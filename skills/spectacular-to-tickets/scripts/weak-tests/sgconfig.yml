@@ -1,0 +1,6 @@
+ruleDirs:
+  - rules
+utilDirs:
+  - utils
+languageGlobs:
+  tsx: ["*.ts", "*.tsx", "*.mts", "*.cts"]

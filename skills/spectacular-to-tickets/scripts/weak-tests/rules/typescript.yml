@@ -1,0 +1,22 @@
+id: ts-empty-test
+language: tsx
+severity: error
+message: the test body is empty, so it cannot fail.
+note: write the test its acceptance line describes.
+rule:
+  matches: ts-empty-test-function
+---
+id: ts-test-cannot-fail
+language: tsx
+severity: warning
+message: the test calls no expect, assert or should, so it may not be able to fail.
+note: assert what its acceptance line states, or show that a helper it calls fails the test.
+rule:
+  matches: ts-test-function
+  not:
+    any:
+      - matches: ts-empty-test-function
+      - has:
+          stopBy: end
+          kind: call_expression
+          regex: '^(\w+\.)*(expect|expectTypeOf|assert)\b|\.should\b'

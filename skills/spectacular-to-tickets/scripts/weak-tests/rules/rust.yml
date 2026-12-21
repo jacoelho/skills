@@ -1,0 +1,42 @@
+id: rust-empty-test
+language: rust
+severity: error
+message: the test body is empty, so it cannot fail.
+note: write the test its acceptance line describes.
+rule:
+  matches: rust-empty-test-function
+---
+id: rust-test-cannot-fail
+language: rust
+severity: warning
+message: the test has no assert or panic macro, unwrap, expect, ? or Err, and no should_panic, so it may not be able to fail.
+note: assert what its acceptance line states, or show that a helper it calls fails the test.
+rule:
+  all:
+    - matches: rust-test
+    - not:
+        follows:
+          stopBy: {not: {any: [{kind: attribute_item}, {kind: line_comment}, {kind: block_comment}]}}
+          kind: attribute_item
+          regex: '^#\[should_panic\b'
+    - not: {matches: rust-empty-test-function}
+    - not:
+        has:
+          field: body
+          has:
+            stopBy: end
+            any:
+              - kind: macro_invocation
+                regex: '^(\w+::)*(assert\w*|debug_assert\w*|prop_assert\w*|panic|unreachable|todo|unimplemented|bail|ensure)!'
+              - kind: try_expression
+              - kind: call_expression
+                regex: '\.(unwrap|expect|unwrap_err|expect_err)\s*\(|^Err\s*\('
+    - not:
+        all:
+          - has: {field: return_type, regex: '\bResult\b'}
+          - has:
+              field: body
+              has:
+                kind: call_expression
+                nthChild: {position: 1, reverse: true}
+                not: {regex: '^Ok\s*\('}

@@ -1,0 +1,7 @@
+id: ts-test-function
+language: tsx
+rule:
+  any: [{kind: arrow_function}, {kind: function_expression}]
+  inside:
+    kind: arguments
+    inside: {matches: ts-test, field: arguments}

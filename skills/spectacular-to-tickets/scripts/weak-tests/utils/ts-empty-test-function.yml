@@ -1,0 +1,5 @@
+id: ts-empty-test-function
+language: tsx
+rule:
+  matches: ts-test-function
+  has: {field: body, kind: statement_block, regex: '^\{\s*\}$'}

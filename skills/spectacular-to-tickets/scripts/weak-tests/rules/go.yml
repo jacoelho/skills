@@ -1,0 +1,60 @@
+id: go-empty-test
+language: go
+severity: error
+message: the test body is empty, so it cannot fail.
+note: write the test its acceptance line describes.
+rule:
+  any:
+    - pattern: func $NAME($T *testing.T) {}
+    - pattern: func($T *testing.T) {}
+    - pattern: func $NAME(*testing.T) {}
+    - pattern: func(*testing.T) {}
+    - pattern: func ($R $S) $NAME() {}
+constraints:
+  NAME: {regex: '^Test'}
+---
+id: go-test-cannot-fail
+language: go
+severity: warning
+message: the test never fails through its *testing.T or passes it on, so it may not be able to fail.
+note: assert what its acceptance line states, or show that a helper it calls fails the test.
+rule:
+  all:
+    - any:
+        - pattern: func $NAME($T *testing.T) { $$$ }
+        - pattern: func($T *testing.T) { $$$ }
+    - has:
+        field: body
+        has: {kind: statement_list}
+    - not:
+        has:
+          field: body
+          has:
+            stopBy: end
+            any:
+              - kind: call_expression
+                has:
+                  field: function
+                  kind: selector_expression
+                  all:
+                    - has: {field: operand, pattern: $T}
+                    - has: {field: field, regex: '^(Error|Errorf|Fatal|Fatalf|Fail|FailNow|Run)$'}
+              - kind: argument_list
+                has: {kind: identifier, pattern: $T}
+constraints:
+  NAME: {regex: '^Test'}
+---
+id: go-test-cannot-fail-unnamed
+language: go
+severity: warning
+message: the test leaves its *testing.T unnamed, so it can fail only through a panic.
+note: assert what its acceptance line states, or show that a helper it calls fails the test.
+rule:
+  any:
+    - pattern: func $NAME(*testing.T) { $$$ }
+    - pattern: func(*testing.T) { $$$ }
+  has:
+    field: body
+    has: {kind: statement_list}
+constraints:
+  NAME: {regex: '^Test'}
