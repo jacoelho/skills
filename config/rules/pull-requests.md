@@ -6,18 +6,18 @@
 
 ## Commit messages and PR descriptions
 
-- Write commit messages and PR descriptions with the `jacoelho:technical-writing` skill, using its commit-message profile for both.
-- Title: conventional commit (`fix: ...`, `feat: ...`), naming the specific change.
-- Body: prose paragraphs, one change per paragraph, leading with behaviour and breaking changes. A large change gets more paragraphs, not denser ones. A short list is allowed for three or more parallel items, such as renamed fields or removed options. No headings or hard wrapping. Use the same text for the commit and the PR description.
+- Write commit messages and PR descriptions with the `jacoelho:technical-writing` skill, using its commit-message profile for both. Use the same text for the commit and the PR description.
+- Title: Conventional Commits (`fix: ...`, `feat: ...`).
+- Body: prose paragraphs, with a list only for three or more parallel items. No headings or hard wrapping.
 - Do not report verification in either: no paragraph on which tests, linters, benchmarks or CI checks ran or passed. Report that in the conversation instead.
 
 ## Review before opening
 
 - When asked to open a PR, review the branch first, so the human reviewer does not spend a round on defects a review would catch. Skip any `/simplify` run in this section when every file in its scope is documentation (`*.md`, `*.mdx`, `*.rst`, `*.txt`).
   1. Run `/simplify`, naming the diff against the base branch as its scope in its arguments, so the review judges the cleaned-up code. Fold its changes into the branch's commits with a fixup or amend, so each commit still matches the PR description.
-  2. Run `/code-review medium --include-nits` on the diff against the base branch.
-  3. Classify each finding. Low severity means the finding cannot change behaviour, a contract, or data: naming, style, minor cleanup. Every other finding is material.
-  4. Fix material findings whose fix is clear, and cheap low-severity ones in the same pass. In the third round, fix only low-severity findings: no review follows it, so a material finding stays open. Send `jacoelho:consultant` only the material findings you plan to reject or whose handling is uncertain, with the planned handling of each, because a rejected material finding is the one judgement nothing else checks. This is a standing exception to the consult-once rule in `CLAUDE.md`. Then, except in the third round, run `/simplify` on the fixes. Fold the changes into the branch's commits as in step 1.
+  2. Run `/jacoelho:code-review-proven medium --include-nits` on the diff against the base branch.
+  3. Drop REFUTED and UNREACHABLE findings, and list them in the conversation with their evidence. For a NEEDS-DECISION finding, ask the user its question and keep the PR unopened until it is answered. Classify each remaining finding. Low severity means the finding cannot change behaviour, a contract, or data: naming, style, minor cleanup. Every other finding is material.
+  4. Fix material findings whose fix is clear, and cheap low-severity ones in the same pass. Keep a CONFIRMED finding's proof as its regression test, renamed to fit the project's tests. In the third round, fix only low-severity findings: no review follows it, so a material finding stays open. Send `jacoelho:consultant` only the material findings you plan to reject or whose handling is uncertain, with the planned handling of each, because a rejected material finding is the one judgement nothing else checks. This is a standing exception to the consult-once rule in `CLAUDE.md`. Then, except in the third round, run `/simplify` on the fixes. Fold the changes into the branch's commits as in step 1.
   5. If step 4 changed code, run step 2 again on the new head and repeat from step 3. Judge every finding afresh, including those rejected earlier.
 - Stop after three review rounds. A material finding still open then, or one that returns after two fixes, follows the second-failed-fix rule in `CLAUDE.md`; the PR stays unopened until it is resolved.
 - Then open the PR, and report the remaining low-severity findings in the conversation.
