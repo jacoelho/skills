@@ -2,11 +2,13 @@
 """Check a plan of tickets against the decisions under specs/, and print the ticket to build next.
 
 .tickets/PLAN.md names its scope on a "Specs:" line, as spec files, directories or entry IDs, and gives each entry in
-scope one line under "## Gaps": "- ID Done: <test file> <test name>", "- ID Missing", "- ID Wrong: <what the code
+scope one line under "## Gaps": "- ID Tested: <test file> <test name>", "- ID Missing", "- ID Wrong: <what the code
 does>" or "- ID Partial: <what is missing>". Gap lines record the code as the plan found it and do not change. Each
-ticket is .tickets/NN-slug.md, headed "# NN: <title>", with a "Delivers:" line (entry IDs, or none) and numbered lines
-under "## Acceptance", each ending with the entry IDs it checks in brackets. PLAN.md links every ticket under
-"## Tickets", in number order, as "- [ ] [<title>](NN-slug.md)", and marks a finished one "- [x]".
+ticket is .tickets/NN-slug.md, headed "# NN: <title>", with a "Delivers:" line (entry IDs, or none), a "Tests:" line
+naming the directory of its acceptance tests, and numbered lines under "## Acceptance", each ending with the entry IDs it
+checks in brackets. PLAN.md links every ticket under "## Tickets", in number order, as "- [ ] [<title>](NN-slug.md)", and
+marks a finished one "- [x]". The first commit after the plan that changes a ticket's tests directory locks it; a later
+change needs a commit with a "Dispute: NN.<line>" trailer.
 """
 
 import argparse
@@ -21,17 +23,19 @@ from pathlib import Path
 
 SPECTACULAR = Path(__file__).resolve().parents[2] / "spectacular" / "scripts" / "spectacular.py"
 ID = r"[A-Z][A-Z0-9]*-\d+"
-GAP = re.compile(rf"^- +({ID}) +(Done|Missing|Wrong|Partial)\b:?\s*(.*?)\s*$")
+GAP = re.compile(rf"^- +({ID}) +(Tested|Missing|Wrong|Partial)\b:?\s*(.*?)\s*$")
 TICKET_FILE = re.compile(r"^(\d+)-[a-z0-9-]+\.md$")
 HEADING = re.compile(r"^# +(\d+): +(\S.*?)\s*$")
-FIELD = re.compile(r"^(Specs|Delivers):\s*(.*?)\s*$")
+FIELD = re.compile(r"^(Specs|Delivers|Tests):\s*(.*?)\s*$")
 NUMBERED = re.compile(r"^\s*(\d+)[.)]\s+\S")
 CITED = re.compile(rf"\[\s*({ID}(?:[\s,]+{ID})*)\s*\]\s*$")
 SECTION = re.compile(r"^## +(.*?)\s*$")
 LISTED = re.compile(r"^- +\[([ xX])\] +\[(.*)\]\(([^)\s]+)\)\s*$")
 TEST_PATH = re.compile(r"(?<![A-Za-z])(?i:tests?|specs?)(?![a-z])|(?<=[a-z])(?:Tests?|Specs?)(?![a-z])")
 ANNOTATION = re.compile(r"\s*(?:#\[|@|\[)[^\n]*\b(?i:test)\b")
+DISPUTED = re.compile(r"(\d{2,})\.(\d+)\.?")
 PROBE = "zz_probe_"
+TESTED = "Tested"
 NEEDS_TICKET = ("Missing", "Wrong", "Partial")
 MOST_LINES = 40
 
@@ -79,6 +83,9 @@ class Ticket:
     cited: dict = field(default_factory=dict)
     lines: int = 0
     done: bool = False
+    tests: "str | None" = None
+    tests_named: bool = False
+    tests_line: int = 0
 
 
 def read_lines(path):
@@ -112,14 +119,16 @@ def has_commits():
     return run_git("rev-parse", "--verify", "-q", "HEAD").returncode == 0
 
 
-def head_fields(lines):
+def head_fields(path, lines, problems):
     found = {}
     for number, line in enumerate(lines, 1):
         if SECTION.match(line):
             break
         match = FIELD.match(line)
-        if match:
-            found[match[1]] = (number, match[2])
+        if match and match[1] in found:
+            problems.append(Problem(path, number, f"a second '{match[1]}:' line.", "keep one."))
+        elif match:
+            found[match[1]] = (number, match[2].replace("`", ""))
     return found
 
 
@@ -223,13 +232,13 @@ def words(value):
 
 
 def read_scope(plan, lines, entries, directory, problems):
-    fields = head_fields(lines)
+    fields = head_fields(plan, lines, problems)
     if "Specs" not in fields:
         problems.append(Problem(plan, 1, "the plan has no Specs line above its first section.",
                                 "name its scope there, such as 'Specs: specs/imports.md'."))
         return set()
     number, value = fields["Specs"]
-    names = words(value.replace("`", ""))
+    names = words(value)
     if not names:
         problems.append(Problem(plan, number, "the Specs line names nothing.", "name the spec files in scope."))
     scope, wrong = scope_of(names, entries, directory)
@@ -253,7 +262,7 @@ def read_gaps(plan, parts, entries, scope, directory, problems):
             named.add(match[1])
         else:
             problems.append(Problem(plan, number, "this is not a gap line.",
-                                    "write '- ID Done: <test file> <test name>', '- ID Missing', "
+                                    "write '- ID Tested: <test file> <test name>', '- ID Missing', "
                                     "'- ID Wrong: <what the code does>' or '- ID Partial: <what is missing>'."))
             continue
         gap = Gap(match[1], match[2], match[3].replace("`", ""), number)
@@ -265,9 +274,9 @@ def read_gaps(plan, parts, entries, scope, directory, problems):
         elif gap.id not in scope:
             problems.append(Problem(plan, number, f"{gap.id} is outside the scope the Specs line names.",
                                     "add it or its file to the Specs line, or remove the line."))
-        elif gap.state == "Done" and len(gap.evidence()) < 2:
-            problems.append(Problem(plan, number, f"{gap.id} is Done without a test.",
-                                    f"write '- {gap.id} Done: <test file> <test name>'."))
+        elif gap.state == TESTED and len(gap.evidence()) < 2:
+            problems.append(Problem(plan, number, f"{gap.id} is Tested without a test.",
+                                    f"write '- {gap.id} Tested: <test file> <test name>'."))
         elif gap.state in ("Wrong", "Partial") and not gap.detail:
             needed = "what the code does instead" if gap.state == "Wrong" else "what is missing"
             problems.append(Problem(plan, number, f"{gap.id} is {gap.state} with nothing after it.",
@@ -294,10 +303,10 @@ def annotated(text, found):
     return any(ANNOTATION.match(line) for line in text[:found.start()].splitlines()[-4:])
 
 
-def check_done(plan, gaps, excluded, problems):
+def check_tested(plan, gaps, excluded, problems):
     top, candidates = Path.cwd().resolve(), {}
     for gap in gaps.values():
-        if gap.state != "Done":
+        if gap.state != TESTED:
             continue
         name, test = gap.evidence()
         path = Path(name).resolve()
@@ -308,7 +317,7 @@ def check_done(plan, gaps, excluded, problems):
                                     "name a test file in this repository."))
         elif not path.is_file():
             problems.append(Problem(plan, gap.line, f"{gap.id} names {name}, which is not a file.",
-                                    "name the test file, then the test, such as 'Done: imports_test.go TestImportSize'."))
+                                    "name the test file, then the test, such as 'Tested: imports_test.go TestImportSize'."))
         elif PROBE in path.name:
             problems.append(Problem(plan, gap.line, f"{gap.id} names {name}, which is a probe.",
                                     "keep the test in a file that follows the project's naming, and name that file."))
@@ -330,6 +339,13 @@ def check_done(plan, gaps, excluded, problems):
                                     "give the test's name as the file defines it: followed by '(', or in quotes."))
 
 
+def tests_dir(value):
+    names = value.split()
+    if len(names) != 1 or names[0].startswith(":") or set("*?[") & set(names[0]):
+        return None
+    return Path(repository_relative(names[0])).as_posix()
+
+
 def read_ticket(path, scope, problems):
     name = TICKET_FILE.match(path.name)
     if not name:
@@ -343,7 +359,7 @@ def read_ticket(path, scope, problems):
                                 "head it with its number from the file name and its title."))
         return None
     ticket = Ticket(path, int(name[1]), heading[2])
-    fields = head_fields(lines)
+    fields = head_fields(path, lines, problems)
     if "Delivers" not in fields:
         problems.append(Problem(path, first[0], "the ticket has no 'Delivers:' line.",
                                 "add one under the heading, or 'Delivers: none'."))
@@ -355,6 +371,13 @@ def read_ticket(path, scope, problems):
                                     "list them separated by spaces, or write 'Delivers: none'."))
         elif not none:
             ticket.delivers = tokens
+    ticket.tests_line, value = fields.get("Tests", (first[0], None))
+    ticket.tests_named = value is not None
+    if ticket.tests_named:
+        ticket.tests = tests_dir(value)
+        if ticket.tests is None:
+            problems.append(Problem(path, ticket.tests_line, f"'Tests: {value}' does not name one directory.",
+                                    "name the one directory the ticket's acceptance tests go in."))
     acceptance = sections(path, lines, problems).get("Acceptance", (0, []))[1]
     for number, line in acceptance:
         numbered = NUMBERED.match(line)
@@ -448,6 +471,111 @@ def check_finished(tickets, marks, problems):
                                     f"{ticket.path}', and put the new work in a new ticket."))
 
 
+def check_locks(plan, tickets, reserved, problems):
+    top = Path.cwd().resolve()
+    owners, added = {root: f"{os.path.relpath(root)}/" for root in reserved}, plan_added(plan)
+    planned = added[0] if added else None
+    for ticket in tickets:
+        if ticket.tests_named and ticket.tests is None:
+            continue
+        if ticket.tests is not None:
+            where = Path(ticket.tests).resolve()
+            if not where.is_relative_to(top) or where.is_file():
+                problems.append(Problem(ticket.path, ticket.tests_line, f"'Tests: {ticket.tests}' is not a directory of its "
+                                        "own in the repository.", "name a directory under the one the Interface names."))
+                continue
+            other = next((owner for path, owner in owners.items() if where.is_relative_to(path) or path.is_relative_to(where)),
+                         None)
+            if other:
+                problems.append(Problem(ticket.path, ticket.tests_line, f"'Tests: {ticket.tests}' overlaps {other}.",
+                                        "give each ticket a directory of its own, outside the plan and the specs."))
+                continue
+            owners[where] = f"{ticket.tests}/ of {ticket.path.name}"
+        locked = locked_directory(ticket, planned)
+        if locked and locked != ticket.tests:
+            problems.append(Problem(ticket.path, ticket.tests_line, f"the Tests line no longer names {locked}, which holds "
+                                    "the ticket's locked tests.", f"name {locked} again: a locked test changes only through "
+                                    "the dispute route."))
+        elif ticket.tests is not None:
+            check_lock(ticket, planned, problems)
+        elif not ticket.done:
+            problems.append(Problem(ticket.path, ticket.tests_line, "the ticket has no 'Tests:' line.",
+                                    "add the directory its acceptance tests go in, under the one the Interface names."))
+
+
+def plan_added(plan):
+    adds = git("log", "--diff-filter=A", "--format=%H %P", "--", str(plan)).splitlines() if has_commits() else []
+    for add in adds:
+        commit, *parent = add.split()
+        if not parent or not git("ls-tree", "--name-only", parent[0], "--", f"{plan.parent.as_posix()}/").strip():
+            return add.split()
+    return adds[-1].split() if adds else []
+
+
+def changes_since(planned, path, *options):
+    if not planned:
+        return []
+    log = git("log", *options, "--format=%H%x1f%(trailers:key=Dispute,valueonly,separator=%x20)%x1e",
+              f"{planned}..HEAD", "--", path)
+    return [record.strip("\n").partition("\x1f")[::2] for record in log.split("\x1e") if record.strip()]
+
+
+def tests_at(ticket, revision):
+    lines = run_git("show", f"{revision}:./{ticket.path.as_posix()}").stdout.splitlines()
+    return tests_dir(head_fields(ticket.path, lines, []).get("Tests", (0, ""))[1])
+
+
+def locked_directory(ticket, planned):
+    if not planned:
+        return None
+    revisions = ["HEAD", *(f"{commit}^" for commit, _ in changes_since(planned, f"./{ticket.path.as_posix()}", "-G^Tests:"))]
+    named = {where for where in (tests_at(ticket, revision) for revision in revisions)
+             if where and Path(where).parts[0] != ".."}
+    if named <= {ticket.tests}:
+        return ticket.tests
+    owned = {where for where in named if (first := first_change(planned, where)) and tests_at(ticket, first) == where}
+    if ticket.tests:
+        owned.add(ticket.tests)
+    first = next(filter(None, git("log", "-z", "--reverse", "--format=", "--name-only", f"{planned}..HEAD", "--",
+                                  *owned).split("\0")), None) if owned else None
+    return first and next(where for where in owned if Path(first).is_relative_to(where))
+
+
+def first_change(planned, path):
+    return next(iter(git("log", "--reverse", "--format=%H", f"{planned}..HEAD", "--", path).split()), None)
+
+
+def check_lock(ticket, planned, problems):
+    commits = changes_since(planned, ticket.tests)
+    if not commits:
+        if ticket.done:
+            problems.append(Problem(ticket.path, ticket.tests_line, f"the ticket is marked done, but its tests in "
+                                    f"{ticket.tests} were never committed.",
+                                    "commit the approved tests alone before the code, as jacoelho:testing describes."))
+        return
+    lock = approved = commits[-1][0]
+    others = git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", lock, "--", ".", f":(exclude){ticket.tests}")
+    if others.strip("\0"):
+        problems.append(Problem(ticket.path, ticket.tests_line, f"{lock[:12]}, which locked the tests in {ticket.tests}, "
+                                f"also changed {others.split(chr(0))[0]}.", "commit the approved tests alone, before the "
+                                "code: split that commit."))
+    for commit, trailer in reversed(commits[:-1]):
+        if disputes(trailer, ticket) and not run_git("diff", "--quiet", approved, f"{commit}^", "--", ticket.tests).returncode:
+            approved = commit
+    untracked = git("ls-files", "-z", "--others", "--exclude-standard", "--", ticket.tests).strip("\0")
+    if untracked or run_git("diff", "--quiet", approved, "--", ticket.tests).returncode:
+        problems.append(Problem(ticket.path, ticket.tests_line, f"the tests in {ticket.tests} changed after {approved[:12]}, "
+                                f"which {'locked them' if approved == lock else 'holds the last approved dispute'}.",
+                                f"restore them with 'git checkout {approved[:12]} -- {ticket.tests}' and remove new files, "
+                                "or take the change through the dispute route and commit it with a "
+                                f"'Dispute: {ticket.number:02d}.<line>' trailer naming the disputed lines."))
+
+
+def disputes(trailer, ticket):
+    return any(int(match[1]) == ticket.number and int(match[2]) >= 1
+               for match in map(DISPUTED.fullmatch, words(trailer)) if match)
+
+
 def probe_problems():
     listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", f":(glob)**/*{PROBE}*")
     return [Problem(Path(name), 1, "a probe is still in the tree.", "delete it: probes are not kept.")
@@ -517,8 +645,10 @@ def survey(args, specs, plan):
                                 "the owner reviews in one round.",
                                 "merge lines, or plan fewer entries at a time: name spec files or entry IDs on the "
                                 "Specs line."))
-    check_done(plan, gaps, (root.resolve(), Path(args.specs).resolve()), problems)
+    reserved = (root.resolve(), Path(args.specs).resolve())
+    check_tested(plan, gaps, reserved, problems)
     check_finished(tickets, marked_by_commit(plan), problems)
+    check_locks(plan, tickets, reserved, problems)
     problems.extend(probe_problems())
     tickets.sort(key=lambda t: t.number)
     for entry_id in changed_since_plan(root, scope, entries, args.specs):
@@ -561,8 +691,8 @@ def check(args):
     if problems:
         return 1
     finished = sum(ticket.done for ticket in tickets)
-    done = sum(gap.state == "Done" for gap in gaps.values())
-    print(f"{len(tickets)} tickets, {finished} done; {len(gaps)} entries in scope, {done} recorded Done")
+    tested = sum(gap.state == TESTED for gap in gaps.values())
+    print(f"{len(tickets)} tickets, {finished} done; {len(gaps)} entries in scope, {tested} recorded {TESTED}")
     return 0
 
 
@@ -572,7 +702,7 @@ def pass_two_base(plan, tickets, ticket):
     earlier = [t for t in tickets if t.number < ticket.number]
     if earlier:
         return first_marked(marked_by_commit(plan), earlier[-1].path.name) or f"none yet: commit {plan}, then run next again."
-    added = git("log", "-1", "--diff-filter=A", "--format=%H %P", "--", str(plan)).split() if has_commits() else []
+    added = plan_added(plan)
     if not added:
         return f"none yet: commit {plan}, then run next again."
     return added[1] if len(added) > 1 else f"none: {plan} was added in the first commit."
@@ -592,15 +722,20 @@ def next_ticket(args):
     if waiting:
         print(f"{waiting[0].number:02d} {waiting[0].title} ({waiting[0].path})")
         print(f"pass 2 base commit: {pass_two_base(plan, tickets, waiting[0])}")
+        print(f"deny while building: Edit(/{waiting[0].path.as_posix()}) Edit(/{waiting[0].tests}/**)")
     else:
         print(f"every ticket is done: give the owner the review list of jacoelho:spectacular, then delete {args.tickets}.")
     return 0
 
 
+def repository_relative(value):
+    return os.path.relpath(Path(value).resolve())
+
+
 def main(argv=None):
     shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument("--tickets", default=".tickets", help="the directory of the plan and tickets (default: .tickets)")
-    shared.add_argument("--specs", default="specs", help="the directory of spec files (default: specs)")
+    shared.add_argument("--tickets", default=".tickets", type=repository_relative, help="the directory of the plan and tickets (default: .tickets)")
+    shared.add_argument("--specs", default="specs", type=repository_relative, help="the directory of spec files (default: specs)")
     parser = argparse.ArgumentParser(prog="tickets.py", description=__doc__.split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     checking = commands.add_parser("check", parents=[shared],

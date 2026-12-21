@@ -85,11 +85,11 @@ Case: create "Pancakes" twice.
 
 `/jacoelho:spectacular-to-tickets` turns the settled entries under `specs/` into a plan you can follow one ticket at a time. It refuses while the specs in scope hold an open question.
 
-1. **Gaps:** it checks each entry against the code with tests, as done, missing, wrong or partial. Reading the code is not enough to call an entry done, and an assumption the code contradicts becomes a question for you.
+1. **Gaps:** it checks each entry against the code with tests, as tested, missing, wrong or partial. Reading the code is not enough to call an entry tested, and an assumption the code contradicts becomes a question for you.
 2. **Plan:** `.tickets/PLAN.md` holds the interface every ticket's tests use, the order, the flows that cross tickets, a linked list of the tickets, and the gap of each entry.
-3. **Tickets:** one file per vertical slice, numbered in build order, each naming the entries it delivers.
+3. **Tickets:** one file per vertical slice, numbered in build order, each naming the entries it delivers and the directory for its tests.
 4. **Acceptance:** one `jacoelho:testing` author designs the acceptance lines for every ticket, and you review the gaps, the tickets and the lines in one round.
-5. **Build:** each ticket's tests are written and committed before its code. The commit that finishes a ticket marks it done in `PLAN.md`.
+5. **Build:** each ticket's tests are written and committed before its code, and `check` reports a later change to them that no commit with a `Dispute:` trailer covers. It trusts the trailer, so the owner reviews each dispute commit. The build runs under deny rules that keep file-edit tools off the ticket and its tests. The commit that finishes a ticket marks it done in `PLAN.md`.
 
 `python3 skills/spectacular-to-tickets/scripts/tickets.py check` reports what the plan is missing, and `next` prints the ticket to build next.
 
