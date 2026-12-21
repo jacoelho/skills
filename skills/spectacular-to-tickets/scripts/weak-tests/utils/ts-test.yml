@@ -1,0 +1,7 @@
+id: ts-test
+language: tsx
+rule:
+  kind: call_expression
+  has:
+    field: function
+    regex: '^(it|test)(\.(only|concurrent|failing|sequential))*(\.each\b[\s\S]*)?$'

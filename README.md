@@ -91,7 +91,9 @@ Case: create "Pancakes" twice.
 4. **Acceptance:** one `jacoelho:testing` author designs the acceptance lines for every ticket, and you review the gaps, the tickets and the lines in one round.
 5. **Build:** each ticket's tests are written and committed before its code, and `check` reports a later change to them that no commit with a `Dispute:` trailer covers. It trusts the trailer, so the owner reviews each dispute commit. The build runs under deny rules that keep file-edit tools off the ticket and its tests. The commit that finishes a ticket marks it done in `PLAN.md`.
 
-`python3 skills/spectacular-to-tickets/scripts/tickets.py check` reports what the plan is missing, and `next` prints the ticket to build next.
+`python3 skills/spectacular-to-tickets/scripts/tickets.py check` reports what the plan is missing, and `next` prints the ticket to build next. `check` also warns about a test marked to skip in a ticket's tests, in Go, Rust, TypeScript, JavaScript, Python, Java and Kotlin. It matches the common forms line by line, such as `t.Skip()`, `#[ignore]`, `it.skip`, `@pytest.mark.skip` and `@Disabled`, so it misses others, such as an imported `@mark.skip`, `@EnabledOnOs` or a runtime assumption; the test runner's list of skipped tests is the complete record.
+
+Before the tests are committed, `python3 skills/spectacular-to-tickets/scripts/weak_tests.py <directory>` reports Go, Rust and TypeScript tests with an empty body or no assertion, and warns about tests in other languages. It needs [ast-grep](https://ast-grep.github.io). Its rules also run directly: `ast-grep scan --config skills/spectacular-to-tickets/scripts/weak-tests/sgconfig.yml <directory>`.
 
 ## Architecture
 

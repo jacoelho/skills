@@ -1,0 +1,5 @@
+id: rust-empty-test-function
+language: rust
+rule:
+  matches: rust-test
+  has: {field: body, regex: '^\{\s*\}$'}

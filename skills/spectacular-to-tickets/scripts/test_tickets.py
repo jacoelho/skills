@@ -136,9 +136,9 @@ class TicketsTest(unittest.TestCase):
         shutil.copy(TOOL, alone)
         return alone
 
-    def commit(self):
+    def commit(self, message="plan"):
         self.git("add", "-A")
-        self.git("commit", "-q", "-m", "plan")
+        self.git("commit", "-q", "-m", message)
 
     def head(self):
         return self.git("rev-parse", "HEAD").strip()
@@ -582,6 +582,59 @@ class LockTest(TicketsTest):
         self.edit(".tickets/PLAN.md", "- [ ] [Import a recipe", "- [x] [Import a recipe")
         self.assert_problem("the ticket is marked done, but its tests in tests/acceptance/01 were never committed.")
 
+    def test_a_test_marked_to_skip_is_warned_about_at_its_line_before_and_after_the_lock(self):
+        cases = {
+            "go": ("skip_test.go", "func TestA(t *testing.T) {\n\tt.Skipf(\"later\")\n}\n", "t.Skipf("),
+            "go handle": ("handle_test.go", "func TestA(tt *testing.T) {\n\ttt.SkipNow()\n}\n", "tt.SkipNow("),
+            "go suite": ("suite_test.go", "func (s *Suite) TestA() {\n\ts.T().Skip()\n}\n", "s.T().Skip("),
+            "rust": ("skip.rs", "#[test]\n#[ignore]\nfn a() {}\n", "#[ignore"),
+            "rust when": ("skip_when.rs", "#[test]\n#[cfg_attr(windows, ignore)]\nfn a() {}\n", "#[cfg_attr(windows, ignore"),
+            "typescript": ("skip.test.ts", "import { it } from 'vitest'\nit.skip('a', () => {})\n", "it.skip"),
+            "only": ("only.test.tsx", "\ndescribe.only('a', () => {})\n", "describe.only"),
+            "typescript when": ("when.test.ts", "\nit.skipIf(process.env.CI)('a', () => {})\n", "it.skipIf"),
+            "python": ("test_skip.py", "import pytest\n@pytest.mark.skipif(True, reason='x')\ndef test_a(): pass\n",
+                       "pytest.mark.skipif"),
+            "java": ("SkipTest.java", "class SkipTest {\n  @Disabled void a() {}\n}\n", "@Disabled"),
+            "java when": ("OsTest.java", "class OsTest {\n  @DisabledOnOs(OS.LINUX) void a() {}\n}\n", "@DisabledOnOs"),
+            "python module": ("test_mod.py", "import pytest\npytestmark = pytest.mark.skip\n", "pytest.mark.skip"),
+            "concurrent": ("concurrent.test.ts", "\ntest.concurrent.skip('a', () => {})\n", "test.concurrent.skip"),
+            "jasmine": ("focus.test.ts", "describe('a', () => {\n  fit('b', () => {})\n})\n", "fit("),
+            "jasmine inline": ("inline.test.ts", "\ndescribe('a', () => { xit('b', () => {}) })\n", "xit("),
+            "go after another receiver": ("line_test.go", "func TestA(t *testing.T) {\n\tdec.Skip(); t.Skip()\n}\n", "t.Skip("),
+        }
+
+        def check(name, text, marker):
+            self.write(f"tests/acceptance/02/{name}", text)
+            warning = (f"warning: tests/acceptance/02/{name}:2: '{marker}' may keep an acceptance test from running. "
+                       "Fix: remove it before the lock, or through the dispute route after it.")
+            self.assertIn(warning, self.run_tool("check")[2])
+            self.commit("dispute\n\nDispute: 02.1")
+            self.assertEqual(self.run_tool("check"), (0, PASSING, warning + "\n"))
+
+        self.cases(cases, check)
+
+    def test_a_skip_through_a_testing_handle_from_another_file_is_warned_about_at_its_line(self):
+        self.write("tests/acceptance/02/env_test.go", "type env struct{ tb testing.TB }\n")
+        self.write("tests/acceptance/02/skip_test.go", "// page\x0cbreak\nfunc TestA(t *testing.T) {\n\tenv{t}.tb.Skip()\n}\n")
+        self.assertIn("tests/acceptance/02/skip_test.go:3: 'tb.Skip(' may keep an acceptance test from running.",
+                      self.run_tool("check")[2])
+
+    def test_a_skip_marker_in_a_comment_a_string_or_a_file_of_another_kind_is_not_warned_about(self):
+        self.write("tests/acceptance/02/notes_test.go", "// t.Skip(\"not yet\")\nfunc TestB(t *testing.T) {\n"
+                   "\tdec.Skip() // t.Skip() once IMP-4 lands\n}\n")
+        self.write("tests/acceptance/02/fit.test.ts", "const fit = (m) => train(m)\ntest('a', () => { model.fit(data) })\n"
+                   "test('b', () => { expect(fit(model)).toBe(1) })\n/*\nit.skip('c')\n*/\n")
+        self.write("tests/acceptance/02/test_doc.py", '"""Never call pytest.skip( here."""\n')
+        self.write("tests/acceptance/02/glob_test.go", 'var pattern = "**/*.go"\nvar url = "http://x" + "it.skip("\n'
+                   "func TestC(t *testing.T) {}\n")
+        self.write("tests/acceptance/02/fixture.json", "{\"steps\": \"it.skip(\"}\n")
+        self.write("tests/acceptance/02/fixture.rs", "const QUOTE: char = '\"';\nconst SRC: &str = \"\n#[ignore]\nfn a() {}\n\";\n"
+                   "#[cfg_attr(feature = \"serde\", derive(Debug))] struct S { ignore: bool }\n")
+        self.write("tests/acceptance/02/model.test.ts", "interface Model {\n  fit(data: number[]): void\n}\n"
+                   "const fence = `\\`\\`\\`js\nit.skip('c')\n`\n")
+        self.commit("dispute\n\nDispute: 02.1")
+        self.assertEqual(self.run_tool("check"), (0, PASSING, ""))
+
     def test_tests_changed_after_their_lock_are_a_problem_committed_or_not(self):
         lock = self.planned[:12]
         changed = f"the tests in tests/acceptance/02 changed after {lock}, which locked them."
@@ -687,7 +740,7 @@ class LockTest(TicketsTest):
 
     def test_moving_the_tests_line_away_from_committed_tests_is_a_problem(self):
         self.move_tests("tests/acceptance/02b")
-        self.write("tests/acceptance/02b/unreachable_test.go", "func TestUnreachable(t *testing.T) { t.Skip() }\n")
+        self.write("tests/acceptance/02b/unreachable_test.go", "func TestUnreachable(t *testing.T) { t.Fail() }\n")
         self.commit()
         code, out, _ = self.run_tool("check")
         self.assertEqual((code, out), (1, ".tickets/02-unreachable-host.md:4: the Tests line no longer names tests/acceptance/02, "

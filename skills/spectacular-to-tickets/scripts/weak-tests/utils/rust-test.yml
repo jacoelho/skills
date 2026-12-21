@@ -1,0 +1,8 @@
+id: rust-test
+language: rust
+rule:
+  kind: function_item
+  follows:
+    stopBy: {not: {any: [{kind: attribute_item}, {kind: line_comment}, {kind: block_comment}]}}
+    kind: attribute_item
+    regex: '^#\[(\w+::)*(test|rstest|test_case|wasm_bindgen_test)\b'

@@ -35,6 +35,21 @@ TEST_PATH = re.compile(r"(?<![A-Za-z])(?i:tests?|specs?)(?![a-z])|(?<=[a-z])(?:T
 ANNOTATION = re.compile(r"\s*(?:#\[|@|\[)[^\n]*\b(?i:test)\b")
 DISPUTED = re.compile(r"(\d{2,})\.(\d+)\.?")
 PROBE = "zz_probe_"
+GO_TESTING_HANDLE = re.compile(r"\b(\w+)\s+(?:\*testing\.[TBF]|testing\.TB)\b")
+QUOTED = r'"(?:\\.|[^"\\\n])*"'
+C_LIKE_TEXT = re.compile(QUOTED + r"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|/\*.*?\*/|//[^\n]*", re.DOTALL)
+SKIP_MARKERS = {suffix: (text, marker) for suffixes, text, marker in (
+    ((".go",), C_LIKE_TEXT, re.compile(r"\b(?:(?P<handle>\w+)|\w+\.T\(\))\.Skip(?:f|Now)?\(")),
+    ((".rs",), re.compile(r"""'(?:\\.|[^\\'\n])'|r(#*)".*?"\1|"(?:\\.|[^"\\])*"|/\*.*?\*/|//[^\n]*""", re.DOTALL),
+     re.compile(r"#\[(?:cfg_attr\([^\]]*)?\bignore\b")),
+    ((".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"), C_LIKE_TEXT,
+     re.compile(r"(?<![\w.$])(?:describe|suite|it|test)(?:\.\w+)*\.(?:skip|skipIf|runIf|todo|only)\b|"
+                r"(?:^|(?<=[{;}]))\s*(?P<shown>(?:xdescribe|xit|xtest|fdescribe|fit)\s*\()(?=\s*['" '"' r"`])|\bthis\.skip\(\)")),
+    ((".py",), re.compile(r'""".*?"""|' r"'''.*?'''|" + QUOTED + r"|'(?:\\.|[^'\\\n])*'|#[^\n]*", re.DOTALL),
+     re.compile(r"\bpytest\.mark\.(?:skip|skipif|xfail)\b|\bpytest\.(?:skip|importorskip)\(|@unittest\.skip|"
+                r"\.skipTest\(")),
+    ((".java", ".kt"), C_LIKE_TEXT, re.compile(r"@(?:Disabled\w*|Ignore)\b")),
+) for suffix in suffixes}
 TESTED = "Tested"
 NEEDS_TICKET = ("Missing", "Wrong", "Partial")
 MOST_LINES = 40
@@ -95,6 +110,10 @@ def read_lines(path):
         raise Refused(f"{path}: not UTF-8 text. Fix: save it as UTF-8.") from None
 
 
+def read_test(path):
+    return path.read_text(encoding="utf-8-sig", errors="replace")
+
+
 def run_git(*argv):
     return subprocess.run(["git", *argv], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
@@ -104,6 +123,11 @@ def git(*argv):
     if run.returncode:
         raise Refused(f"git {' '.join(argv)} failed: {run.stderr.strip()}")
     return run.stdout
+
+
+def tree_files(*pathspec):
+    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *pathspec)
+    return [Path(name) for name in sorted(filter(None, listed.split("\0")))]
 
 
 def refuse_outside_top():
@@ -310,7 +334,7 @@ def check_tested(plan, gaps, excluded, problems):
             continue
         name, test = gap.evidence()
         path = Path(name).resolve()
-        text = path.read_text(encoding="utf-8", errors="replace") if path.is_relative_to(top) and path.is_file() else ""
+        text = read_test(path) if path.is_relative_to(top) and path.is_file() else ""
         found = definition(text, test)
         if not path.is_relative_to(top):
             problems.append(Problem(plan, gap.line, f"{gap.id} names {name}, which is outside the repository.",
@@ -491,6 +515,7 @@ def check_locks(plan, tickets, reserved, problems):
                                         "give each ticket a directory of its own, outside the plan and the specs."))
                 continue
             owners[where] = f"{ticket.tests}/ of {ticket.path.name}"
+            warn(skipped_tests(ticket.tests))
         locked = locked_directory(ticket, planned)
         if locked and locked != ticket.tests:
             problems.append(Problem(ticket.path, ticket.tests_line, f"the Tests line no longer names {locked}, which holds "
@@ -571,15 +596,30 @@ def check_lock(ticket, planned, problems):
                                 f"'Dispute: {ticket.number:02d}.<line>' trailer naming the disputed lines."))
 
 
+def skipped_tests(tests):
+    texts = {path: read_test(path) for path in tree_files(tests) if path.suffix in SKIP_MARKERS and path.is_file()}
+    allowed = {None} | {handle for path, text in texts.items() if path.suffix == ".go"
+                        for handle in GO_TESTING_HANDLE.findall(text)}
+    warnings = []
+    for path, text in texts.items():
+        literal, marker = SKIP_MARKERS[path.suffix]
+        code = literal.sub(lambda hidden: hidden[0][0] + re.sub(r"[^\n]", " ", hidden[0][1:-1]) + hidden[0][-1], text)
+        for number, line in enumerate(code.split("\n"), 1):
+            found = next((m for m in marker.finditer(line.lstrip()) if m.groupdict().get("handle") in allowed), None)
+            if found:
+                warnings.append(f"{path}:{number}: '{found.groupdict().get('shown') or found[0]}' may keep an acceptance "
+                                "test from running. Fix: remove it before the lock, or through the dispute route after it.")
+    return warnings
+
+
 def disputes(trailer, ticket):
     return any(int(match[1]) == ticket.number and int(match[2]) >= 1
                for match in map(DISPUTED.fullmatch, words(trailer)) if match)
 
 
 def probe_problems():
-    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", f":(glob)**/*{PROBE}*")
-    return [Problem(Path(name), 1, "a probe is still in the tree.", "delete it: probes are not kept.")
-            for name in sorted(listed.split("\0")) if name and Path(name).exists()]
+    return [Problem(path, 1, "a probe is still in the tree.", "delete it: probes are not kept.")
+            for path in tree_files(f":(glob)**/*{PROBE}*") if path.exists()]
 
 
 def changed_since_plan(root, scope, entries, directory):
