@@ -6,13 +6,16 @@ import {
   type Finding,
   type PendingComment,
   DIFF_ARGS,
-  JUDGE_BATCH,
+  JUDGE_EFFORT,
+  JUDGE_MAX_TOKENS,
+  JUDGE_MODEL,
+  JUDGE_TIMEOUT_MS,
   MAX_FILES,
-  MAX_JUDGED,
   MAX_PENDING,
   PATHSPECS,
   STATUS_ARGS,
   addedComments,
+  batchesOf,
   blockText,
   citedSpecs,
   emptyDiff,
@@ -21,13 +24,13 @@ import {
   judgeItems,
   judgePrompt,
   judgeSystem,
+  needsJudge,
   parseFileDiff,
   parseLsTree,
   parseScan,
   parseStatus,
   parseVerdicts,
   pendingOf,
-  quotesSpec,
   ruleFindings,
   specIds,
   supported,
@@ -35,10 +38,6 @@ import {
 
 const GIT_TIMEOUT_MS = 10_000
 const SCAN_TIMEOUT_MS = 10_000
-const JUDGE_TIMEOUT_MS = 20_000
-// Thinking counts toward the cap; the reply itself is a short JSON list.
-const JUDGE_MAX_TOKENS = 4096
-const JUDGE_MODEL = 'haiku'
 const MAX_SOURCE_BYTES = 1 << 20
 // Fingerprints of settled comments kept between sessions, newest last; about
 // 16 bytes each in the plugin's store, which all its hooks share.
@@ -351,9 +350,7 @@ async function judgePending($: EngineInterface, s: Session, signal: AbortSignal)
   const findings: Finding[] = []
   for (const c of located) for (const reason of ruleFindings(c)) findings.push({ comment: c, kind: 'rule', reason })
   const ruled = new Set(findings.map(f => f.comment))
-  const now = located.filter(c => !isDirective(c) && !ruled.has(c)).slice(0, MAX_JUDGED)
-  const batches: Comment[][] = []
-  for (let i = 0; i < now.length; i += JUDGE_BATCH) batches.push(now.slice(i, i + JUDGE_BATCH))
+  const batches = batchesOf(located.filter(needsJudge))
   const verdicts = await Promise.all(batches.map(b => judge($, root, b, signal)))
 
   // A comment with a verdict is settled, whatever the verdict: one the model
@@ -419,14 +416,13 @@ async function judge($: EngineInterface, root: string, comments: readonly Commen
       model: JUDGE_MODEL,
       system: judgeSystem(policy),
       prompt: judgePrompt(items, citedSpecs(comments, specs)),
-      effort: 'low',
+      effort: JUDGE_EFFORT,
       maxTokens: JUDGE_MAX_TOKENS,
       timeoutMs: JUDGE_TIMEOUT_MS,
     }, { signal })
     if (!r.isAnswered) throw new Error(r.reason)
     // parseVerdicts keeps ids within 1..comments.length.
-    return parseVerdicts(r.text, items)
-      .filter(v => !quotesSpec(v.evidence, specs))
+    return parseVerdicts(r.text, items, specs)
       .map(v => ({ comment: comments[v.id - 1]!, kind: v.verdict, reason: v.reason, evidence: v.evidence }))
   } catch (err) {
     $.ui.toast(`comment-policy: judge unavailable (${message(err)}); those comments wait for the next review`)

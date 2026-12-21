@@ -13,6 +13,7 @@ import {
   emptyDiff,
   fingerprint,
   isDirective,
+  needsJudge,
   parseFileDiff,
   parseLsTree,
   parseScan,
@@ -247,6 +248,12 @@ test('adjacent whole-line comments form one block; a gap, trailing comment, dire
   ])
 })
 
+test('only a comment that is neither a directive nor settled by a fixed rule goes to the judge', () => {
+  expect(needsJudge(comment('// The cache is rebuilt on every deploy, so it never outlives a schema.'))).toBe(true)
+  expect(needsJudge(comment('//nolint:errcheck // close on a read-only file cannot lose data'))).toBe(false)
+  expect(needsJudge(comment('// TODO: handle retries'))).toBe(false)
+})
+
 test('comments a tool reads are directives, never prose for the judge', () => {
   for (const text of [
     '/// <reference types="node" />',
@@ -320,20 +327,64 @@ test('ordinary prose is left to the judge, not the rules', () => {
 
 const ITEMS = ['## Comment 1: a.go:4 (go)\n> 4 | \t// loop over items\n  5 | \tfor _, it := range items {', '## Comment 2: a.go:9 (go)\n> 9 | \t// budget\n  10 | \tn := 3']
 
+test('a finding quoting a spec id drops the comment, later findings for it included', () => {
+  const items = ['## Comment 1: a.go:4 (go)\n> 4 | \t// Saves the draft (DOC-33).\n  5 | \tsave(key, draft)']
+  const reply = JSON.stringify({ findings: [
+    { id: 1, reason: 'cites a ticket', verdict: 'rewrite', evidence: 'DOC-33' },
+    { id: 1, reason: 'restates the call', verdict: 'remove', evidence: 'save(key, draft)' },
+  ] })
+  expect(parseVerdicts(reply, items, NO_SPECS).map(f => f.evidence)).toEqual(['DOC-33'])
+  expect(parseVerdicts(reply, items, new Set(['DOC-33']))).toEqual([])
+})
+
 test('parseVerdicts keeps valid findings and drops unknown ids, verdicts and duplicates', () => {
   const reply = `Here you go:\n{"findings":[{"id":1,"verdict":"remove","evidence":"for _, it := range items","reason":"restates the loop"},{"id":1,"verdict":"rewrite","evidence":"range items","reason":"dup"},{"id":3,"verdict":"remove","evidence":"n := 3","reason":"out of range"},{"id":2,"verdict":"delete","evidence":"n := 3","reason":"bad verdict"},{"id":2,"verdict":"rename","evidence":"n := 3","reason":"name it retryBudget"}]}`
-  expect(parseVerdicts(reply, ITEMS)).toEqual([
+  expect(parseVerdicts(reply, ITEMS, NO_SPECS)).toEqual([
     { id: 1, verdict: 'remove', evidence: 'for _, it := range items', reason: 'restates the loop' },
     { id: 2, verdict: 'rename', evidence: 'n := 3', reason: 'name it retryBudget' },
   ])
-  expect(() => parseVerdicts('no json here', ITEMS)).toThrow()
-  expect(() => parseVerdicts('{"verdicts":[]}', ITEMS)).toThrow()
+  expect(() => parseVerdicts('no json here', ITEMS, NO_SPECS)).toThrow()
+  expect(() => parseVerdicts('{"verdicts":[]}', ITEMS, NO_SPECS)).toThrow()
+})
+
+test('a reply with other keys beside its findings list is read', () => {
+  const reply = JSON.stringify({ summary: 'one finding', findings: [{ id: 1, reason: 'restates the loop', verdict: 'remove', evidence: 'for _, it' }] })
+  expect(parseVerdicts(reply, ITEMS, NO_SPECS)).toEqual([{ id: 1, verdict: 'remove', evidence: 'for _, it', reason: 'restates the loop' }])
+})
+
+test('a keep never cancels a finding for the same comment, whichever comes first', () => {
+  const remove = { id: 1, reason: 'restates the loop', verdict: 'remove', evidence: 'for _, it := range items' }
+  const keep = { id: 1, reason: 'states why the loop is ordered', verdict: 'keep', evidence: '' }
+  const expected = [{ id: 1, verdict: 'remove', evidence: 'for _, it := range items', reason: 'restates the loop' }]
+  expect(parseVerdicts(JSON.stringify({ findings: [keep, remove] }), ITEMS, NO_SPECS)).toEqual(expected)
+  expect(parseVerdicts(JSON.stringify({ findings: [remove, keep] }), ITEMS, NO_SPECS)).toEqual(expected)
+})
+
+test('a keep for one comment leaves the finding for another', () => {
+  const reply = JSON.stringify({
+    findings: [
+      { id: 2, reason: 'states a constraint', verdict: 'keep', evidence: '' },
+      { id: 1, reason: 'restates the loop', verdict: 'remove', evidence: 'for _, it' },
+    ],
+  })
+  expect(parseVerdicts(reply, ITEMS, NO_SPECS)).toEqual([{ id: 1, verdict: 'remove', evidence: 'for _, it', reason: 'restates the loop' }])
+})
+
+test('of two findings for one comment, the first with evidence from its lines is reported', () => {
+  const reply = JSON.stringify({
+    findings: [
+      { id: 1, reason: 'restates', verdict: 'remove', evidence: 'not in the source' },
+      { id: 1, reason: 'restates the loop', verdict: 'rewrite', evidence: 'range items' },
+      { id: 1, reason: 'restates again', verdict: 'remove', evidence: 'for _, it' },
+    ],
+  })
+  expect(parseVerdicts(reply, ITEMS, NO_SPECS)).toEqual([{ id: 1, verdict: 'rewrite', evidence: 'range items', reason: 'restates the loop' }])
 })
 
 test('a finding is dropped unless its evidence is a real quote from the source lines shown for its comment', () => {
   const finding = (evidence?: string) => JSON.stringify({ findings: [{ id: 1, verdict: 'remove', reason: 'restates', ...(evidence === undefined ? {} : { evidence }) }] })
-  expect(parseVerdicts(finding('for _, it :=  range items'), ITEMS)).toHaveLength(1)
-  for (const bad of ['n := 3', 'while true', undefined, '4 |', 'a.go', '//', 'go']) expect([bad, parseVerdicts(finding(bad), ITEMS)]).toEqual([bad, []])
+  expect(parseVerdicts(finding('for _, it :=  range items'), ITEMS, NO_SPECS)).toHaveLength(1)
+  for (const bad of ['n := 3', 'while true', undefined, '4 |', 'a.go', '//', 'go']) expect([bad, parseVerdicts(finding(bad), ITEMS, NO_SPECS)]).toEqual([bad, []])
 })
 
 test('spec rule ids come from spec headings, and a comment cites only the ids the specs define', () => {
@@ -362,6 +413,7 @@ test('the judge\'s note is relayed as a quoted single line, not as an instructio
 // comments are exercised, not assumed.
 
 const ROOT = '/repo'
+const NO_SPECS: ReadonlySet<string> = new Set()
 const POLICY = '# Comments\n- Write no comment by default.'
 const usage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
 const answered = (findings: unknown[]) => ({ isAnswered: true, text: JSON.stringify({ findings }), usage })
