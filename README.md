@@ -81,6 +81,18 @@ Case: create "Pancakes" twice.
 
 `python3 skills/spectacular/scripts/spectacular.py status` counts rules, assumptions and open questions, reports malformed entries, and warns about an assumption too long to read at a glance. `questions` and `review` print the two lists, `apply` applies your reply to either one, and `close` removes the entries a `--first` task added. Deleting `specs/` removes the method: nothing in the code or tests refers to an entry.
 
+## Spectacular to tickets
+
+`/jacoelho:spectacular-to-tickets` turns the settled entries under `specs/` into a plan you can follow one ticket at a time. It refuses while the specs in scope hold an open question.
+
+1. **Gaps:** it checks each entry against the code with tests, as done, missing, wrong or partial. Reading the code is not enough to call an entry done, and an assumption the code contradicts becomes a question for you.
+2. **Plan:** `.tickets/PLAN.md` holds the interface every ticket's tests use, the order, the flows that cross tickets, a linked list of the tickets, and the gap of each entry.
+3. **Tickets:** one file per vertical slice, numbered in build order, each naming the entries it delivers.
+4. **Acceptance:** one `jacoelho:testing` author designs the acceptance lines for every ticket, and you review the gaps, the tickets and the lines in one round.
+5. **Build:** each ticket's tests are written and committed before its code. The commit that finishes a ticket marks it done in `PLAN.md`.
+
+`python3 skills/spectacular-to-tickets/scripts/tickets.py check` reports what the plan is missing, and `next` prints the ticket to build next.
+
 ## Architecture
 
 `/jacoelho:architecture` reviews a diff, branch or module for ownership, coupling and boundaries, and edits nothing. It maps what the reviewed boundaries must deliver to the modules that change with each requirement, and classifies the result as uncoupled, decoupled or coupled. Name facets or rules to focus it, in the skill's terms or your own ("single source of truth", "hidden state machines", "enforcement", "functional independence"): it searches for their signals first and opens findings only under them. Ask it to fix the findings, or pass `fix`, and it works through them in the same session, most severe first, inside a worktree on its own branch. Each fix starts with an acceptance check that must fail on the last commit and pass after the fix, and is committed alone; a type change that leaves no failing command is held to contract tests passing before and after. The budget is the ten most severe Critical and High findings, or with a focus the ten most severe it opens. Defects the fixes introduce are fixed or reverted whatever the budget. Findings that need an owner's decision are recorded with the question and skipped, and a finding whose second fix attempt fails is reverted and marked blocked. The run state lives in a ledger beside the worktree, so an interrupted run resumes from it. Before stopping it runs the repository's checks and reviews the boundaries its commits changed once, with every facet. Before stopping it asks `jacoelho:consultant` once to check the final diff.
