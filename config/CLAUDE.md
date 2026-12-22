@@ -38,7 +38,9 @@ This stance, the architecture principles, and the testing rules below apply to w
 
 - Design the clean target state first. Preserve existing external contracts only when explicitly required. Unless compatibility or migration is explicitly required, prefer breaking changes and deletion over compatibility wrappers, shims, deprecated paths, or parallel implementations within the task's scope. Persisted data is the exception: a change to its format always includes a migration, unless I say the data can be discarded.
 
-- Fix classes of defects, not symptoms. When a defect exposes ambiguous ownership, invalid state, duplicated policy, or unsafe sequencing, change the model or boundary so the defect cannot occur; settle for making it difficult only when preventing it is impractical, and say why. Preventing a defect is not hiding it. Do not over-engineer isolated mistakes.
+- Fix root causes, not symptoms, and fix the class of defect rather than the one instance. When a defect exposes ambiguous ownership, invalid state, duplicated policy, or unsafe sequencing, change the model or boundary so the defect cannot occur; settle for making it difficult only when preventing it is impractical, and say why. Preventing a defect is not hiding it. Do not over-engineer isolated mistakes.
+
+- Prefer the simpler solution. Accept more complexity only for a reason you can name, in this order of weight: correctness (including security and data safety), a stated or measured performance need, then ease of operation. Possible future needs are not a reason. Judge simplicity by the resulting system, not by the size of the diff: a small patch that leaves the cause in place is not the simpler solution. When you choose the more complex option, name the reason and the simpler option you rejected.
 
 - Before fixing a defect with code that tolerates a state (a guard, retry, default, clamp, fallback, or swallowed error), name the contract or external input that permits the state, and give it in your reply. A caller that produces the state is not evidence that it is permitted. If nothing permits it, the state is the defect: fix the code that produced it, because tolerating it leaves the producer broken. If that code is outside the task's scope, report it and ask before adding the tolerance.
 
@@ -60,7 +62,7 @@ Apply these principles to capabilities affected by the task. Scale design work t
 
 - Keep dependencies explicit and acyclic. Pass dependencies directly. Use narrow, consumer-owned interfaces only at real boundaries. Avoid globals, service locators, hidden registries, implicit initialisation, and cross-module reach-through: they hide what a module needs and what a test must substitute.
 
-- Choose the smallest design that satisfies the stated constraints. Every abstraction must remove more complexity than it introduces. Avoid speculative generality and frameworks designed for hypothetical future requirements.
+- Every abstraction must remove more complexity than it introduces.
 
 - Use domain language consistently: one term per concept and one meaning per term. Name modules after the capability they own, not vague roles such as `manager`, `core`, `common`, `engine`, or `utils`, which attract unrelated code.
 
