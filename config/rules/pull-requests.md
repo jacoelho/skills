@@ -24,3 +24,10 @@
   5. If step 4 changed code, run step 2 again on the new head and repeat from step 3. Judge every finding afresh, including those rejected earlier.
 - Stop after three review rounds. A material finding still open then, or one that returns after two fixes, follows the second-failed-fix rule in `CLAUDE.md`; the PR stays unopened until it is resolved.
 - Then open the PR, and report the remaining low-severity findings in the conversation.
+
+## Merging
+
+- After opening a PR in a repository owned by `jacoelho` on GitHub, merge it without asking once every check has passed on the current head and no material finding or question is open. Then update the local default branch and delete the merged branch.
+- Ask before merging when the merge itself starts a release or a deployment, or when the change alters the format or content of persisted data. Read the workflows that run on a push to the default branch to find out.
+- Do not use an administrator override to skip a failed, pending or missing check unless asked. When the repository has no checks, the repository's own test command passing on the head takes their place.
+- In any other repository, open the PR and stop.
