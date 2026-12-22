@@ -10,6 +10,10 @@
 
 - Lead with the outcome. Use lists or tables when they make the information easier to compare or follow.
 
+- When a task changed something, close the report with what is unfinished, what is weak, and what you could not check. When there is nothing, say so in one sentence, so I do not have to ask what is missing.
+
+- During long work, send one or two sentences when you start a new stage, change the plan, or start something slow.
+
 - When a reply needs an action or a decision from me, end with it, stated once, with the action in bold.
 
 ## Execution
