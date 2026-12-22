@@ -116,12 +116,25 @@ Apply these principles to capabilities affected by the task. Scale design work t
 
 - In analyses and reviews, report every finding with its severity and confidence, most material first. Group symptoms under their root cause. For each cause, recommend the change that removes it and name the observable behaviour a test should check; when a local fix is enough, say why.
 
+- Use the `jacoelho:testing` skill when designing or materially changing tests, the `jacoelho:programming-go-api-design` skill when designing, reviewing, or evolving exported or cross-package Go APIs, and the `jacoelho:programming-go-performance` skill for Go performance work. Run them in the main session, except where the skill itself names a subagent.
+
 ## Delegation
 
-- Delegate only sizeable, independent work, or work whose output would flood the context, such as full test suites, large logs, documentation fetches, and long benchmark or profiling runs. Do work you can finish in a handful of tool calls yourself.
-- Run a delegated task on Haiku (`model: haiku`) when it is mechanical and returns a source its report can be checked against, such as a log path or a URL. Keep the default model when a miss would be silent, such as finding every call site, or when the task needs judgement.
-- Use the `jacoelho:testing` skill when designing or materially changing tests, and the `jacoelho:programming-go-api-design` skill when designing, reviewing, or evolving exported or cross-package Go APIs. Both run in the main session, except that the testing skill's acceptance mode has a subagent write the tests.
-- Use the `jacoelho:programming-go-performance` skill for Go performance work; delegate to its subagent as its description directs. Serialise measurements on shared hardware; separate worktrees do not isolate benchmark load.
+A subagent costs extra: it gathers context the main session already has, sends its own requests, and returns a report you must read. Handing over a task does not by itself improve the answer. Do work you can finish in a handful of tool calls yourself, and delegate only when one of these repays the cost:
+
+- **Parallel work:** the pieces are sizeable and independent. Prefer one subagent to several when one can do the job.
+- **Bulky output:** the work takes many steps through material the session will not need again. For a test suite, build or log, first write the output to a file and read only the failures; that needs no subagent.
+- **Independent review:** a skill, a rules file or I ask for a reviewer that has not seen your reasoning. Otherwise check your own work in the main session.
+
+Choose the model by how a mistake would be caught, and pass `model` explicitly, because otherwise the subagent runs on a configured default or on the session's model, not on one chosen for the task. A skill or agent definition that names its own model keeps it.
+
+- `haiku`: mechanical work whose report can be checked against a source it returns, such as a log path or a URL.
+- `sonnet`: work with a clear specification and a check that fails when the result is wrong, such as a test or a compiler.
+- `opus`: work that needs judgement, or where a miss would be silent, such as finding every call site.
+- Never `fable`: its extra cost over `opus` is not worth the benefit.
+
+Use a fork instead of a fresh subagent when the brief would have to repeat much of this conversation. A fork shares the session's cache but always runs on the session's model.
+
+- Give each assignment one owner, a question or outcome, relevant evidence, permitted edits, a completion criterion, a point at which to stop and report, and the short result to return. Partition write ownership; agents sharing a worktree must preserve others' edits.
+- Do not redo delegated work. Verify it through the diff, the check it ran, or the source it cites. The delegating agent integrates results and owns completion.
 - For a second opinion, consult `jacoelho:consultant` once before committing to a materially uncertain architecture or security decision, or when targeted debugging leaves competing explanations. Follow up only when new evidence could change the assessment. This limit replaces the broader triggers in the agent's description; a skill or rules file that names its own consultations keeps them. The primary agent owns the decision.
-- Give each assignment one owner, a question or outcome, relevant evidence, permitted edits, and a completion criterion. Partition write ownership; agents sharing a worktree must preserve others' edits. Avoid duplicating delegated work. The delegating agent integrates results, verifies claims, and owns completion.
-- Do not claim a consultation or delegation that did not occur.
