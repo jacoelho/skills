@@ -116,7 +116,9 @@ Apply these principles to capabilities affected by the task. Scale design work t
 
 - Tests must verify observable behaviour or explicit contracts with implementation-independent expectations and survive behaviour-preserving refactors. Rewrite or delete change-detector tests that mirror production logic, assert their setup, or encode non-contractual interactions. Exercise invariants, failure behaviour, cancellation, retries, and concurrency. Prefer deterministic tests and explicit fakes.
 
-- Match verification to the change and complete required repository checks. Add tests when they protect meaningful behaviour or contracts. After checks pass, broaden or repeat them only for new changes, failures, or unresolved risks.
+- After a change, run only the tests that cover it, once. Run the full suite and the other required repository checks once, after the last edit. Repeat a check only when the code it covers has changed since, when it failed, or when a specific risk needs repetition, such as a flaky test, a race or a benchmark. After a failure, rerun the failing test until it passes, then repeat the checks its fix affects.
+
+- Add tests when they protect meaningful behaviour or contracts.
 
 - In analyses and reviews, report every finding with its severity and confidence, most material first. Group symptoms under their root cause. For each cause, recommend the change that removes it and name the observable behaviour a test should check; when a local fix is enough, say why.
 
