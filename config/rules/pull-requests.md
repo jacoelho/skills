@@ -13,6 +13,9 @@
 
 ## Review before opening
 
+- Choose the depth of review first, and name it in the conversation.
+  - **Full process**, up to three rounds: any change that touches a public API or other external contract, persisted data, concurrency, or security, and any change that is not small.
+  - **One round**: every other change. Small means one capability and at most about 200 changed lines outside tests and generated files. Run steps 1 to 4 once, then run the tests that cover the fixes, and skip step 5. Switch to the full process when a fix makes the change meet its conditions, or when a material finding is still open.
 - When asked to open a PR, review the branch first, so the human reviewer does not spend a round on defects a review would catch. Skip any `/simplify` run in this section when every file in its scope is documentation (`*.md`, `*.mdx`, `*.rst`, `*.txt`).
   1. Run `/simplify`, naming the diff against the base branch as its scope in its arguments, so the review judges the cleaned-up code. Fold its changes into the branch's commits with a fixup or amend, so each commit still matches the PR description.
   2. Run `/jacoelho:code-review-proven medium --include-nits` on the diff against the base branch.
