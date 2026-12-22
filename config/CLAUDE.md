@@ -124,6 +124,8 @@ Apply these principles to capabilities affected by the task. Scale design work t
 
 - Add tests when they protect meaningful behaviour or contracts.
 
+- When a change affects how a screen, game, chart or 3D scene looks, beyond adjusting a value I gave, check the rendered result before you report. Take screenshots and compare them with my reference, or with the request when there is no reference. Give the screenshots and the reference to a fresh `opus` subagent, without your reasoning, and ask it to criticise them. Fix what is wrong. Stop after two rounds, then show me the screenshots and list what still differs.
+
 - In analyses and reviews, report every finding with its severity and confidence, most material first. Group symptoms under their root cause. For each cause, recommend the change that removes it and name the observable behaviour a test should check; when a local fix is enough, say why.
 
 - Use the `jacoelho:testing` skill when designing or materially changing tests, the `jacoelho:programming-go-api-design` skill when designing, reviewing, or evolving exported or cross-package Go APIs, and the `jacoelho:programming-go-performance` skill for Go performance work. Run them in the main session, except where the skill itself names a subagent.
