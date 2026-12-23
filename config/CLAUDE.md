@@ -32,6 +32,8 @@
 
 - When the user gives a correction that text loaded in this session already states (`CLAUDE.md`, a rules file, a skill, or a memory), that text has failed. Apply the correction, then in the same reply propose one mechanical enforcement and name the mistake it would reject. Choose the first that can catch it: (1) a design that makes the mistake inexpressible, (2) a type, (3) a lint or hook, (4) a test. Build it only after the user approves; if they decline, save that as a memory and do not propose it again. If no mechanical check can decide the case, say so and propose a rewording instead.
 
+- When a wrong, missing or contradictory instruction cost a failed command, a retry or rework in this session, and the problem is likely to recur, propose a fix at the end of the report. Prefer removing the cause (a setting, script, hook or check) over adding text. For text, give the file, the section and the exact wording: a rule for one task goes in the source of its skill, a rule for one repository in its `AGENTS.md`, and a rule for all projects here. Propose at most two, and nothing when there was no such cost. Do not save the same lesson to memory. Apply a proposal only after I approve it, as a separate change.
+
 - Within system and developer constraints, explicit user instructions take precedence over skill guidelines. Apply skill requirements to their stated scope. If a skill causes a pause, approval request, or unfinished work, link the exact SKILL.md, quote the instruction, and distinguish its requirement from your interpretation.
 
 ## Design stance
