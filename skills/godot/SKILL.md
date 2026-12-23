@@ -1,6 +1,6 @@
 ---
 name: godot
-description: Godot 4.x game development - GDScript, scenes (.tscn), resources (.tres), scene and feature design, signals and state, UI and input, physics queries, assets, and headless checks with the godot CLI, godot-fmt and godot-linter. Use when the workspace has a project.godot, or when asked to create, edit, debug, design or review Godot scripts, scenes or resources. Not for Godot 3.x projects, whose file format and APIs differ.
+description: Godot 4.x game development - GDScript, scenes (.tscn), resources (.tres), scene and feature design, signals and state, UI and input, physics queries, assets, and headless checks with the godot CLI, gdfmt and godot-linter. Use when the workspace has a project.godot, or when asked to create, edit, debug, design or review Godot scripts, scenes or resources. Not for Godot 3.x projects, whose file format and APIs differ.
 argument-hint: "[task | scene, resource or script path]"
 ---
 
@@ -46,12 +46,12 @@ Read [file-formats.md](references/file-formats.md) before writing or editing `.t
 After editing `.gd` files, format only the files the task changed, so `addons/` and untouched scripts stay as they are:
 
 ```bash
-godot-fmt features/player/player.gd features/enemies/base_enemy.gd
-godot-fmt -check features/player/player.gd features/enemies/base_enemy.gd
+gdfmt -w features/player/player.gd features/enemies/base_enemy.gd
+gdfmt -d features/player/player.gd features/enemies/base_enemy.gd
 godot-linter -root /abs/path/to/project .
 ```
 
-After editing `.tscn` or `.tres`, run `godot-linter` the same way. `godot-fmt -check` reports drift without writing and exits 1 when files would change. `godot-linter` exits 1 on error diagnostics, 2 when it cannot run, and `-json` gives machine-readable output. Some of its warnings are noise on valid files: `node ... has neither type nor instance` on instance override sections (but only once `load_check.gd` passes, since it fails when the overridden node does not exist in the instanced scene), `uses untyped array` on properties declared as plain `Array`, and `missing uid in scene header` on files saved outside the editor.
+After editing `.tscn` or `.tres`, run `godot-linter` the same way. `gdfmt -d` shows differences without writing and exits 1 when files would change. `gdfmt -l` lists those files but exits 0, and `gdfmt` without a flag prints the result and leaves the file unchanged. `gdfmt` exits 2 on a file it cannot read, format or write. If it is missing, `go install github.com/jacoelho/gdfmt@latest` installs it. `godot-linter` exits 1 on error diagnostics, 2 when it cannot run, and `-json` gives machine-readable output. Some of its warnings are noise on valid files: `node ... has neither type nor instance` on instance override sections (but only once `load_check.gd` passes, since it fails when the overridden node does not exist in the instanced scene), `uses untyped array` on properties declared as plain `Array`, and `missing uid in scene header` on files saved outside the editor.
 
 The linter does not load anything, so finish with Godot itself. Check `godot --version` against the project's `config/features` first. [load_check.gd](scripts/load_check.gd) loads each path, instantiates scenes, and fails when Godot reports any error while doing so: scripts that do not compile, including built-in scripts and scripts in sub-resources or instanced scenes, and missing files. It does not add scenes to the tree, so errors in `_ready()` or later need a run. It exits 1 on any failure and 2 when given no paths:
 
