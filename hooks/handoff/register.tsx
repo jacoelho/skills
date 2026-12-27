@@ -245,18 +245,17 @@ async function compactToHandoff(
   return { messages: [{ role: 'user', text: seedText(written.text, written.file), toolUses: [] }, ...unsentTail(e.messages)] }
 }
 
+export async function startHandoff($: EngineInterface) {
+  rt.paths = resolvePaths(rt.settings, (await $.env.get('HOME')) ?? '', $.plugin.root)
+  await $.command.register({ name: 'handoff', description: 'Write a handoff of this chat now, then continue fresh from it' })
+  // A reload ends whatever the band was waiting on.
+  const b = await read($, band)
+  if (b?.phase === 'writing') await setBand($, null)
+  if (b?.phase === 'continuing') await setBand($, { phase: 'ready', file: b.file })
+}
+
 export const register: Register = (on, options) => {
   rt = runtime(settingsFrom(options))
-
-  on('session.start', async ($, e, next) => {
-    rt.paths = resolvePaths(rt.settings, (await $.env.get('HOME')) ?? '', $.plugin.root)
-    await $.command.register({ name: 'handoff', description: 'Write a handoff of this chat now, then continue fresh from it' })
-    // A reload ends whatever the band was waiting on.
-    const b = await read($, band)
-    if (b?.phase === 'writing') await setBand($, null)
-    if (b?.phase === 'continuing') await setBand($, { phase: 'ready', file: b.file })
-    return next(e)
-  })
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
