@@ -60,6 +60,21 @@ With `on`, the policy text, `hooks/comment-policy/policy.md`, is added to the co
 
 Run `ast-grep test --skip-snapshot-tests` in `hooks/comment-policy/` after changing a rule; the rule tests state which code matches, so no output snapshots are kept. After changing the judge's instructions or the policy, run `bun hooks/comment-policy/eval/run.mjs 3`: it sends the labelled comments in `hooks/comment-policy/eval/cases.ts` to Haiku three times through `claude -p` and reports each verdict that differs from its label. It spends tokens, so the test suite does not run it.
 
+## Decisions pane
+
+`/decisions` opens a side pane that lists the taste and design decisions Claude makes that your prompt did not settle, each with the other options it considered and the reason. `hooks/decisions/` tells Claude to write each one in its reply as it decides, and copies those lines into the pane, newest first:
+
+```
+Decision: errors shown inline | Instead of: toast, modal | Why: they stay visible
+```
+
+- **When:** listing starts at the command, which also works while a turn runs, and lasts until `/clear`, which the handoff's **Continue fresh** also runs. Run it again to reopen a closed pane; the list is kept. A resume reopens the pane by itself, even if you had closed it, where the terminal is wide enough for a side pane; in a narrower one, run the command.
+- **Copy:** the Copy button at the top of the pane, or `c` while the pane has the keyboard, copies the whole list as Markdown.
+- **Artifact:** the Artifact button, or `a`, asks Claude to publish the list, as it is at the press, as a private page and give you the link. It uses a turn, and shows only while the `claude-artifacts` server is connected.
+- **What is kept:** the newest 200 decisions, or fewer when they are very long. The list stays with the conversation through a resume or a compaction, and Claude is given the format again after a compaction.
+- **Subagents:** those started after the command get the format too, and their decisions join the list.
+- **Limits:** the list holds what Claude reports. A decision it did not notice, or forgot to write down, is missing. A line that leaves out the options or the reason is listed with "not given". Lines inside code blocks, quotes, headings and tables are ignored.
+
 ## Spectacular
 
 `/jacoelho:spectacular` finds the behavioural decisions a brief, ticket or change request leaves open, asks you about the ones that need you, builds the rest on recorded assumptions, and gives you one list of those assumptions to review when the work is done. Every decision is kept under `specs/`: with `--anchored`, the default, for later changes to rewrite; with `--first`, for this task only, removed once every entry is settled and the work is committed. A decision nobody recorded becomes a rule the implementer invents, and it surfaces after the code exists.

@@ -1,4 +1,4 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 
 import {
   type Comment,
@@ -434,13 +434,14 @@ async function judge($: EngineInterface, root: string, comments: readonly Commen
   }
 }
 
-async function withPolicy($: EngineInterface, context: readonly string[] | undefined): Promise<string[]> {
+// `review` is for setups that already load the policy, such as a rules file.
+export async function policyContext($: EngineInterface, mode: PluginOptions[string] | undefined): Promise<string[]> {
+  if (mode !== 'on') return []
   try {
-    const policy = await $.fs.read(`${$.plugin.root}/hooks/comment-policy/policy.md`)
-    return [...(context ?? []), policy]
+    return [await $.fs.read(`${$.plugin.root}/hooks/comment-policy/policy.md`)]
   } catch (err) {
     $.ui.log(`comment-policy: policy not added: ${message(err)}`, { to: 'debug' })
-    return [...(context ?? [])]
+    return []
   }
 }
 
@@ -554,19 +555,6 @@ export const register: Register = (on, options) => {
     hashes: new Map(),
     nextCollect: null,
     queue: Promise.resolve(),
-  }
-
-  // `review` is for setups that already load the policy, such as a rules file.
-  if (mode === 'on') {
-    on('classic.SessionStart', async ($, e, next) => {
-      const r = await next(e)
-      return { ...r, additionalContext: await withPolicy($, r.additionalContext) }
-    })
-
-    on('classic.SubagentStart', async ($, e, next) => {
-      const r = await next(e)
-      return { ...r, additionalContext: await withPolicy($, r.additionalContext) }
-    })
   }
 
   // The root is resolved in the main loop only: a subagent's working directory

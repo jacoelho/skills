@@ -11,8 +11,15 @@ export type HandoffBand =
   | { phase: 'continuing'; file: string }
   | { phase: 'failed'; error: string }
 
+// A taste or design choice Claude reported; null marks a part its line left out.
+export type Decision = { choice: string; insteadOf: string | null; why: string | null }
+
+// What the decisions pane draws, newest first. `subagents` holds the ids of those
+// given the format in this conversation; only their decisions join the list.
+export type DecisionLog = { isRecording: boolean; decisions: Decision[]; subagents: string[] }
+
 declare module 'claude-code' {
   interface PluginState {
-    jacoelho: { handoff: HandoffBand | null }
+    jacoelho: { handoff: HandoffBand | null; decisions: DecisionLog }
   }
 }
