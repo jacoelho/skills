@@ -15,6 +15,16 @@ Skills live in `skills/`, agents in `agents/`, hooks modules in `hooks/`, and te
 
 `/jacoelho:reframe <rough description>` turns a description written in everyday words into a prompt that uses the expert terms for it. For each vague phrase it finds the term the repository uses, the established term in the field, or a more precise one from a neighbouring field, and shows them in a glossary with each term's meaning, source and nearest near-miss. It asks about phrases whose candidate terms would send the work in different directions, or whose only precise term commits to more than you said, then rewrites the prompt with the terms, defining uncommon ones, and adds no requirements, scope or steps. It never carries out the prompt; for a missing goal, scope or done condition it points to `/jacoelho:sharpen-prompt`.
 
+## Project direction
+
+`/jacoelho:project-direction [goals | principles]` works out a project's high-level goals and design principles from what you already said about it. A script reads the Claude Code conversations saved on this machine for the repository and prints the messages you sent and the answers you gave, without pasted text. Where your words need context, it adds the question you answered, the end of the agent message you replied to, or the start of the tool call you refused. The skill proposes each entry with your own words as evidence, and saves only the ones you approve.
+
+- `docs/goals.md` says what the project should accomplish. It does not replace specs, which say how the software behaves.
+- `docs/principles.md` says which option wins when two are reasonable, most important first.
+- One line in `AGENTS.md` or `CLAUDE.md` says when to read them.
+
+Claude Code deletes conversations after 30 days unless [`cleanupPeriodDays`](https://code.claude.com/docs/en/settings) says otherwise, so run it again before they go. A conversation belongs to the directory it started in. One that started elsewhere, such as in a parent folder, and moved here is not found, and one that started here and moved away is printed in full. A conversation from a removed worktree that was outside the repository is not found either.
+
 ## Context handoff
 
 `hooks/handoff/` writes a handoff of a long chat so the work can continue in a fresh context instead of a compacted one. The model that writes it is a fork of the main thread: it sees the whole conversation and reads it from the prompt cache. It re-sends the last request, so it does not see the final assistant reply.
@@ -146,7 +156,7 @@ Update with `claude plugin update jacoelho@jacoelho`, or turn on auto-update for
 
 ## Develop
 
-To try uncommitted edits, start a session with `claude --plugin-dir /path/to/skills`. It loads the checkout in place, and `/reload-plugins` picks up further edits. Run `claude plugin validate .`, `claude plugin test .`, `node --test tests/change-overview/*.check.mjs`, `node --test tests/technical-document/*.check.mjs`, `node --test tests/programming-go-performance/*.check.mjs`, `PW_DIR=<dir with playwright> node --test tests/app-screen-design/*.check.mjs` and `ast-grep test --skip-snapshot-tests` in `hooks/comment-policy/` before pushing. The geometry tests need a browser to lay pages out.
+To try uncommitted edits, start a session with `claude --plugin-dir /path/to/skills`. It loads the checkout in place, and `/reload-plugins` picks up further edits. Run `claude plugin validate .`, `claude plugin test .`, `node --test tests/change-overview/*.check.mjs`, `node --test tests/technical-document/*.check.mjs`, `node --test tests/programming-go-performance/*.check.mjs`, `(for test in skills/*/scripts/test_*.py; do python3 "$test" || exit 1; done)`, `PW_DIR=<dir with playwright> node --test tests/app-screen-design/*.check.mjs` and `ast-grep test --skip-snapshot-tests` in `hooks/comment-policy/` before pushing. The geometry tests need a browser to lay pages out.
 
 A machine can also install from the local checkout instead of GitHub:
 
